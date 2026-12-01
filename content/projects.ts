@@ -6,7 +6,7 @@ export const projects: Project[] = [
     kind: "product",
     featured: false,
     period: { start: "2026-09" },
-    externalUrl: "https://founderai.dmitriicherviakov.com",
+    externalUrl: "https://foundersai.dmitriicherviakov.com",
     tech: ["Swift", "SwiftUI", "macOS", "iOS", "App Store Connect API", "Swift Charts", "Python", "Claude API"],
     links: [],
     media: [],
