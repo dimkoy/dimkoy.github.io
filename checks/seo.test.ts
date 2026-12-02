@@ -19,8 +19,10 @@ function walk(dir: string): string[] {
   });
 }
 
-const pages = walk(OUT).filter((p) => p !== path.join(OUT, "index.html") && !p.startsWith(path.join(OUT, "404")) && !p.startsWith(path.join(OUT, "_not-found")));
 const html = (p: string) => fs.readFileSync(p, "utf8");
+/** Static redirect stubs for renamed pages (public/<locale>/…/index.html): not pages, checked on their own below. */
+const isRedirect = (p: string) => /<meta http-equiv="refresh"/.test(html(p));
+const pages = walk(OUT).filter((p) => p !== path.join(OUT, "index.html") && !p.startsWith(path.join(OUT, "404")) && !p.startsWith(path.join(OUT, "_not-found")) && !isRedirect(p));
 const urlOf = (p: string) => SITE + "/" + path.relative(OUT, path.dirname(p)).split(path.sep).join("/") + "/";
 const attr = (s: string, re: RegExp) => Array.from(s.matchAll(re)).map((m) => m[1]);
 const jsonLd = (s: string) => attr(s, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g).map((j) => JSON.parse(j));
@@ -162,3 +164,41 @@ test("robots.txt, sitemap.xml, llms.txt, feeds, manifest, favicon", () => {
   assert.ok(fs.existsSync(path.join(OUT, "favicon.ico")), "favicon.ico");
   assert.ok(fs.readdirSync(OUT).some((f) => /^[0-9a-f]{32}\.txt$/.test(f)), "IndexNow key file");
 });
+
+test("renamed project: the old address forwards to the new page and stays out of the sitemap", () => {
+  assert.doesNotMatch(html(path.join(OUT, "sitemap.xml")), /tca-app-demo/, "old slug in sitemap");
+  for (const l of LOCALES) {
+    const target = `/${l}/projects/tca-starter/`;
+    assert.ok(fs.existsSync(path.join(OUT, l, "projects", "tca-starter", "index.html")), `${l}: new page`);
+    const stub = html(path.join(OUT, l, "projects", "tca-app-demo", "index.html"));
+    for (const tag of [`<meta http-equiv="refresh" content="0; url=${target}">`, `<link rel="canonical" href="${SITE}${target}">`, `<meta name="robots" content="noindex">`]) {
+      assert.ok(stub.includes(tag), `${l}: ${tag}`);
+    }
+  }
+});
+
+test("blog posts: article tags, listed in sitemap and feed, code rendered as HTML text, internal links resolve", () => {
+  const sitemap = html(path.join(OUT, "sitemap.xml"));
+  const posts = pages.filter((p) => /\/blog\/[^/]+\/index\.html$/.test(p));
+  for (const p of posts) {
+    const s = html(p);
+    const url = urlOf(p);
+    const locale = url.slice(SITE.length + 1, SITE.length + 3);
+    const [post] = byType(s, "BlogPosting");
+    assert.match(s, /<meta property="og:type" content="article"/, `${url}: og:type`);
+    assert.match(s, new RegExp(`<meta property="article:published_time" content="${post.datePublished.slice(0, 10)}`), `${url}: published_time`);
+    assert.equal(attr(s, /<html lang="([^"]+)"/g)[0], locale, `${url}: html lang`);
+    assert.ok(sitemap.includes(`<loc>${url}</loc>`), `${url}: in sitemap`);
+    assert.ok(html(path.join(OUT, locale, "feed.xml")).includes(url), `${url}: in ${locale} feed`);
+    // Code is in the HTML, not drawn on the client; the copy button sits in the card header, outside the code.
+    for (const pre of attr(s, /<pre[^>]*>([\s\S]*?)<\/pre>/g)) {
+      assert.ok(pre.replace(/<[^>]+>/g, "").trim().length > 0, `${url}: empty code block`);
+      assert.doesNotMatch(pre, /<button/, `${url}: button inside code`);
+    }
+    for (const href of attr(s, /href="(\/[^"?#]*)[^"]*"/g)) {
+      const file = path.join(OUT, href, href.endsWith("/") ? "index.html" : "");
+      assert.ok(fs.existsSync(file), `${url}: broken internal link ${href}`);
+    }
+  }
+});
+

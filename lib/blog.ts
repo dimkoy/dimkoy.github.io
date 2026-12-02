@@ -15,6 +15,8 @@ const Frontmatter = z.object({
   lang: z.enum(locales),
   draft: z.boolean().default(false),
   cover: z.string().optional(),
+  /** Tiebreak for posts published on the same day: the lower one lists first (e.g. part 1 above part 2). */
+  order: z.number().int().default(0),
 });
 export type Frontmatter = z.infer<typeof Frontmatter>;
 
@@ -55,6 +57,12 @@ export async function getPost(locale: Locale, slug: string): Promise<Post | null
   return readPost(slug, locale);
 }
 
+type Dated = Pick<Post, "date" | "order">;
+
+/** Newest first; posts from the same day by `order`. Remaining ties keep slug order (the sort is stable). */
+export const newestFirst = (a: Dated, b: Dated) =>
+  b.date.localeCompare(a.date) || a.order - b.order;
+
 /**
  * Posts for a locale, newest first. Throws if a post lacks a translation.
  * Drafts are excluded unless `includeDrafts` is set (used only to generate their routes).
@@ -68,5 +76,5 @@ export async function getAllPosts(locale: Locale, { includeDrafts = false } = {}
       return all.find((p) => p.locale === locale)!;
     }),
   );
-  return posts.filter((p) => includeDrafts || !p.draft).sort((a, b) => (a.date < b.date ? 1 : -1));
+  return posts.filter((p) => includeDrafts || !p.draft).sort(newestFirst);
 }

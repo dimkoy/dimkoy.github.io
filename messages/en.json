@@ -73,7 +73,9 @@
     "updated": "Updated",
     "tags": "Tags",
     "empty": "No posts yet.",
-    "by": "By"
+    "by": "By",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "stats": {
     "title": "Development stats",

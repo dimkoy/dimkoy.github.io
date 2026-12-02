@@ -1,0 +1,59 @@
+/* ---------- blog code blocks: dark editor card in both themes (variant C, chosen by Dima 1.12.2026) ----------
+   Imported by components/blog/CodeFigure.tsx. Shiki renders one dark theme (lib/mdx.ts) with colours inline on each token.
+   The selectors on the pre are deliberately specific: they must beat the prose and globals.css rules for pre. */
+.prose figure.code-figure {
+  --code-bg: #16181d;
+  --code-fg: #e1e4e8;
+  --code-muted: #8b93a1;
+  --code-rule: rgba(255, 255, 255, 0.06);
+  margin: 1.75em 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--code-bg);
+  border: 1px solid var(--code-rule);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+.prose figure.code-figure > pre[data-theme] {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  padding: 1rem 1.25rem 1.15rem;
+  font-size: 0.84rem;
+  line-height: 1.65;
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0.75rem 0.6rem 1rem;
+  background: #1d2027;
+  border-bottom: 1px solid var(--code-rule);
+  font: 600 0.72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--code-muted);
+}
+.code-dots { display: inline-flex; gap: 6px; }
+.code-dots i { display: block; width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; }
+.code-dots i:nth-child(2) { background: #febc2e; }
+.code-dots i:nth-child(3) { background: #28c840; }
+.code-copy {
+  margin-left: auto;
+  font: 500 0.75rem/1 system-ui, -apple-system, sans-serif;
+  color: var(--code-muted);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  background: transparent;
+  cursor: pointer;
+}
+.code-copy:hover { color: var(--code-fg); border-color: rgba(255, 255, 255, 0.24); }
+.code-copy:focus-visible { outline: 2px solid #3987e5; outline-offset: 2px; }
+
+/* Diff lines in tool output (marked by lib/mdx.ts): full-width red/green rows with a bar on the left. */
+.code-figure [data-diff] { margin: 0 -1.25rem; padding: 0 1.25rem; }
+.code-figure [data-diff="add"] { background-color: rgba(46, 160, 67, 0.2); box-shadow: inset 3px 0 #3fb950; }
+.code-figure [data-diff="del"] { background-color: rgba(248, 81, 73, 0.18); box-shadow: inset 3px 0 #f85149; }

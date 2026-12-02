@@ -1,0 +1,186 @@
+---
+title: "¿Es TCA la arquitectura definitiva para desarrollar apps iOS con un agente de IA?"
+description: "Por qué una arquitectura estricta con comprobaciones del compilador y TestStore es el mejor ciclo de feedback para la IA. Parte 1 de 2."
+date: "2026-12-02"
+order: 1
+tags: ["tca", "ai", "swift", "architecture", "testing"]
+lang: "es"
+draft: false
+---
+
+*Esta es la primera de dos partes. En la [segunda parte](/es/blog/tca-ai-agents-in-practice/) hablo de skills, reglas y tropiezos de un proyecto real.*
+
+¿Has probado a hacer vibe coding de una app, dejando que un agente de IA escriba todo el código? Las primeras funcionalidades aparecen a una velocidad asombrosa. Y luego algo cambia: cada nueva funcionalidad o corrección de un bug rompe algo en otro sitio, aparecen bugs donde nadie ha tocado nada. Después se acumula una deuda técnica en la que apetece todavía menos meterse, porque ese código se ha generado, no lo ha escrito el propio desarrollador.
+
+Eso me llevó a una idea sencilla: para el desarrollo con IA funcionan bien las arquitecturas con **reglas estrictas y comprobaciones en tiempo de compilación**. Aquellas en las que el error se lo señala al agente el compilador o un test, y no un usuario una semana después. Así el código resulta seguro, mantenible, escalable y testeable, aunque casi todo lo haya escrito alguien que no es una persona.
+
+Durante los dos últimos años he desarrollado una app en producción con The Composable Architecture (TCA) y uso a fondo el desarrollo agéntico. A continuación, mis impresiones, ventajas e inconvenientes.
+
+## TCA hoy: ya es otro TCA
+
+Si conociste TCA hace dos años, hoy es en gran medida una librería distinta. Sobre todo desde que Apple lanzó el framework Observation en iOS 17: el estado de una funcionalidad es una estructura normal con `@ObservableState`, y la view lo lee directamente, sin `WithViewStore` ni `ViewStore`. La macro `@Reducer` eliminó la mayor parte del boilerplate, y la navegación con `@Presents` y `StackState` se volvió declarativa.
+
+Muchos recuerdan TCA por sus problemas de juventud: lentitud con estados grandes, verbosidad, navegación complicada. La mayor parte de eso ya está resuelto, y la versión 2.0 ya está en beta cerrada para los suscriptores de Point-Free. Todos los ejemplos del artículo están escritos sobre la rama estable actual 1.x.
+
+Lo aclaro desde ya: la curva de entrada sigue ahí. TCA se basa en el unidirectional data flow (flujo de datos unidireccional), y si todavía no conoces este concepto, tendrás que cambiar un poco tu idea de cómo está construida una app: pensar en términos de state, action y efectos. Las primeras semanas cuesta acostumbrarse.
+
+## Mi camino con TCA
+
+Llevo tiempo siguiendo esta arquitectura y trabajo con ella desde hace varios años. Primero la usé en varios proyectos personales, me gustó, y cuando llegué a un proyecto nuevo en el que la app se escribía desde cero, llevé TCA a producción.
+
+Tras dos años de experiencia en producción, la arquitectura me sigue gustando. Nunca me he topado con sus límites. Para proyectos personales y apps pequeñas es una base cómoda y fiable.
+
+## Mi camino con la IA
+
+De una forma u otra, llevo mucho tiempo trabajando con IA. En su día publiqué una [app de generación de imágenes en el dispositivo](/es/projects/stablediff/), para la que usé CoreML. Poco a poco fui incorporando GPT a mi flujo de trabajo. Empecé con casos sencillos, por ejemplo automatizar la reescritura de xib a maquetación por código: eso ya lo resolvía GPT-3.5.
+
+Y, por supuesto, con la llegada del desarrollo agéntico (en especial Claude Code) y de modelos del nivel de Opus, empecé a usar agentes en el trabajo. Al principio generaba views a partir de una descripción detallada, añadía endpoints nuevos, modificaba el código existente, le pedía consejo y buscaba formas de optimizar. El volumen fue creciendo a la par que mejoraban los modelos, y hoy el agente puede construir funcionalidades completas.
+
+En mi opinión, lo más importante para desarrollar con IA de forma eficaz es montar un buen **ciclo de feedback**. Además, la tarea de reunir el contexto para empezar a desarrollar una funcionalidad está, en general, resuelta: hay MCP para Confluence y Jira, y el diseño también se saca de Figma mediante MCP. Hablé con más detalle de esa parte en el [post donde medí mi velocidad](/es/blog/how-ai-multiplied-my-speed/).
+
+La parte más interesante y difícil resultó ser **validar lo que se ha escrito**. Y hay que configurarla de forma que el agente reciba feedback lo más rápido posible, se corrija solo y, tras unas cuantas iteraciones, entregue una funcionalidad terminada.
+
+## Primer escalón del feedback: el compilador
+
+La primera parte de ese ciclo de feedback son los errores de compilación. Y aquí TCA tiene una ventaja importante.
+
+Tomemos MVVM. Cómo escribir los view models lo decide cada empresa, e incluso cada equipo, a su manera. Sí, todos usan linters para que el código siga un mismo estilo. Pero el linter detecta los errores más tarde, y lo que comprueba es sobre todo el estilo, no los acuerdos de arquitectura. Un error en tiempo de compilación es un feedback más temprano: el agente lo recibe en cuanto compila su código.
+
+En TCA, las reglas de la arquitectura están expresadas en los tipos, y el compilador las comprueba por sí solo. Esta es una versión simplificada de una funcionalidad real, el diálogo para denunciar contenido:
+
+```swift
+@Reducer
+struct ComplainFeature {
+    @ObservableState
+    struct State: Equatable {
+        let contentID: Int
+        var isSubmitting = false
+    }
+
+    enum Action {
+        case complainResponse(Result<Void, any Error>)
+        case submitButtonTapped
+    }
+
+    @Dependency(\.networking) var networking
+
+    var body: some Reducer<State, Action> {
+        Reduce { state, action in
+            switch action {
+            case .complainResponse:
+                state.isSubmitting = false
+                return .none
+
+            case .submitButtonTapped:
+                state.isSubmitting = true
+                return .run { [id = state.contentID] send in
+                    await send(.complainResponse(Result {
+                        try await networking.complain(id)
+                    }))
+                }
+            }
+        }
+    }
+}
+```
+
+Lo importante aquí para el agente:
+
+- **Todo lo que puede ocurrir está enumerado en `Action`.** El `switch` es exhaustivo: si añades un case nuevo y olvidas manejarlo, el código no compila.
+- **El estado solo cambia en el reducer.** No hay cinco sitios donde alguien modifica un flag en silencio, así que un cambio no se «filtra» a la funcionalidad de al lado.
+- **Los efectos secundarios son explícitos.** La red, solo a través de `@Dependency`, y el trabajo asíncrono sale del reducer como `.run`. El compilador no impide lanzar una petición directamente en el `onAppear` de una view, pero según el patrón ahí no le corresponde estar, y un atajo así que se salta el reducer salta a la vista en la revisión.
+
+Cada una de estas reglas es una restricción. Para una persona, a veces es burocracia. Para un agente, son raíles: genera código siguiendo un patrón conocido, y el compilador le dice al momento dónde se ha salido de ellos.
+
+## Segundo escalón: tests unitarios
+
+El siguiente paso después de escribir y compilar son los tests unitarios. Son rápidos, es cómodo ejecutarlos después de cada cambio y con ellos se puede cubrir toda la lógica. Las ejecuciones de UI en el simulador también hacen falta, pero son minutos por escenario, mientras que un test unitario son segundos.
+
+Aquí se nota una de las grandes ventajas de TCA: la arquitectura se diseñó desde el principio prestando atención al testing y a lo cómodo que resulta testear el código.
+
+### TestStore: un test exhaustivo
+
+Este es el test de esa misma funcionalidad:
+
+```swift
+@MainActor @Test func submitSendsComplaint() async {
+    let contentID = 7
+    let store = TestStore(initialState: ComplainFeature.State(contentID: contentID)) {
+        ComplainFeature()
+    } withDependencies: {
+        $0.networking.complain = { id in #expect(id == contentID) }
+    }
+
+    await store.send(.submitButtonTapped) {
+        $0.isSubmitting = true
+    }
+    await store.receive(\.complainResponse) {
+        $0.isSubmitting = false
+    }
+}
+```
+
+Por defecto, `TestStore` es **exhaustivo**. Exige describir cada cambio del state después de cada action y recibir con `receive` cada action que llega desde un efecto. Si el agente cambió algo de más en el reducer (por ejemplo, olvidó restablecer `isSubmitting` o añadió una action nueva a la cadena), el test falla aunque la comprobación «principal» haya pasado.
+
+Y, lo que es aún más importante, falla con un mensaje claro. Así se ve el fallo si `isSubmitting` no se restablece:
+
+```text
+A state change does not match expectation.
+
+      ComplainFeature.State(
+        contentID: 7,
+    −   _isSubmitting: false
+    +   _isSubmitting: true
+      )
+
+(Expected: −, Actual: +)
+```
+
+En la práctica, esto es un prompt listo para usar: qué action, qué campo, qué se esperaba y qué se obtuvo. El agente no tiene que adivinar nada: lee el diff, corrige el reducer y vuelve a ejecutar el test. Es justo este ciclo corto lo que convierte «código generado» en «una funcionalidad que funciona».
+
+### Dependencias: nada de red silenciosa en los tests
+
+La tercera pieza son las dependencias. Este es el cliente de respuesta háptica completo:
+
+```swift
+@DependencyClient
+struct HapticClient: Sendable {
+    /// `UINotificationFeedbackGenerator(.success)`: el popup verde de éxito.
+    var success: @Sendable () async -> Void
+}
+
+extension HapticClient: DependencyKey {
+    static var liveValue: Self {
+        Self(
+            success: {
+                // UINotificationFeedbackGenerator es @MainActor: desde .run saltamos a main explícitamente.
+                await MainActor.run {
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                }
+            }
+        )
+    }
+    // En los tests, todo método que el test no ha sustituido falla como unimplemented.
+    static var testValue: Self { Self() }
+}
+
+extension DependencyValues {
+    var haptic: HapticClient {
+        get { self[HapticClient.self] }
+        set { self[HapticClient.self] = newValue }
+    }
+}
+```
+
+Los reducers no tocan UIKit directamente, solo a través de `@Dependency(\.haptic)`. En un test al que le importa el háptico, el cliente se sustituye por un contador: `$0.haptic.success = { haptics.withValue { $0 += 1 } }`.
+
+La propiedad clave para trabajar con un agente: un método de `@DependencyClient` que el test no ha sustituido falla como `unimplemented`. Si el agente añadió una petición nueva a la funcionalidad y no la tuvo en cuenta en el test, el test no pasará en silencio a través de la red real: fallará y nombrará el método concreto. Es molesto en el momento e impagable a largo plazo: cada nueva interacción con el mundo exterior acaba obligatoriamente en un test.
+
+## Resumen de la primera parte
+
+El código escrito con un agente no se degrada porque el agente escriba mal. Se degrada porque el agente no tiene en qué apoyarse: no hay reglas que no se puedan romper ni una forma rápida de saber que ha roto algo. TCA cierra ambos huecos:
+
+- **las reglas están integradas en la arquitectura y las comprueba el compilador**: `switch` exhaustivos, efectos explícitos, dependencias tipadas;
+- **el `TestStore` exhaustivo convierte cada error en un diff preciso**, con el que el agente se corrige solo.
+
+En la [segunda parte](/es/blog/tca-ai-agents-in-practice/) cuento cómo se ve todo esto en la práctica: por qué los LLM conocen mal TCA y qué hacer al respecto, las reglas de la memoria del proyecto, los tropiezos del agente y qué pasa con la calidad del código cuando la app crece.

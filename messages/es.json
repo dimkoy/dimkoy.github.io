@@ -73,7 +73,9 @@
     "updated": "Actualizado",
     "tags": "Etiquetas",
     "empty": "Todavía no hay artículos.",
-    "by": "Por"
+    "by": "Por",
+    "copy": "Copiar",
+    "copied": "Copiado"
   },
   "stats": {
     "title": "Estadísticas de desarrollo",

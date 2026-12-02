@@ -45,7 +45,7 @@ export default async function PostPage({ params }: Props) {
   const post = await getPost(locale, slug);
   if (!post) notFound();
   const dict = getDictionary(locale);
-  const content = await renderMdx(post.body);
+  const content = await renderMdx(post.body, { copy: dict.blog.copy, copied: dict.blog.copied });
 
   const resume = getResume(locale);
   const url = absUrl(locale, `/blog/${slug}`);

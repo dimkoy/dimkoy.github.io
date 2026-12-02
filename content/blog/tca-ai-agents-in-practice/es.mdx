@@ -1,0 +1,430 @@
+---
+title: "TCA y un agente de IA en la práctica: skills, reglas y tropiezos en producción"
+description: "Por qué los LLM conocen mal TCA y cómo corregirlo con skills, qué reglas para el agente he acumulado en un año y qué pasa con la calidad del código cuando la app crece. Parte 2 de 2."
+date: "2026-12-02"
+order: 2
+tags: ["tca", "ai", "swift", "architecture", "testing"]
+lang: "es"
+draft: false
+---
+
+*Esta es la segunda de dos partes. En la [primera parte](/es/blog/tca-for-ai-agents/) cuento por qué una arquitectura estricta con comprobaciones del compilador y un `TestStore` exhaustivo le da al agente el mejor ciclo de feedback.*
+
+La primera parte fue teoría y ejemplos básicos. Aquí va la práctica: qué le impide al agente escribir en TCA, cómo lo resuelvo y qué reglas se han acumulado en un año de trabajo con el agente.
+
+## Inconveniente: los LLM conocen mal TCA
+
+Empiezo, con honestidad, por el problema principal. En el mundo hay relativamente pocas apps y poco código en TCA, así que los modelos saben poco de ella. Y lo que saben está muy desactualizado: sin ayuda, el agente escribe encantado `WithViewStore`, `Effect.task`, `.concatenate` y otras cosas que hace tiempo se sustituyeron o se marcaron como obsoletas.
+
+Ayuda mucho que la propia Point-Free haya publicado The Point-Free Way, el conjunto oficial de skills para todas sus librerías: TCA, Dependencies, Sharing, testing, navegación, etc. Están disponibles con la suscripción a Point-Free. El skill se carga en el contexto del agente y fija las convenciones actuales: cómo declarar dependencias, cómo escribir tests con `TestStore`, cómo construir la navegación.
+
+Los skills siguen el principio de un meta-skill. Hay un skill general que conoce todos los demás, y el agente al principio solo ve sus descripciones breves. El texto completo de un skill concreto se carga solo cuando la tarea lo necesita. Escribes un test y se carga el skill de testing, que a su vez remite a los skills de dependencias y de comparación de estados. Y la API completa de la librería está todavía un nivel más abajo: el agente la abre solo si no encontró la respuesta en el propio skill. Así el contexto no se llena de lo que ahora no hace falta.
+
+En el proyecto actual, la primera regla para el agente dice así: en cualquier trabajo con el código iOS, carga primero los skills de Point-Free. Da igual que lea código, lo escriba, lo refactorice, lo testee o lo revise. Sin ellos, el agente da consejos que violan las convenciones del proyecto: un estilo de inyección de dependencias equivocado, un uso incorrecto de `TestStore`, mocks manuales en lugar de `withDependencies`.
+
+En mi caso, ya tenía un conjunto de reglas acumulado desde antes de los agentes, cuando escribía el código a mano. Pero los skills oficiales son aún mejores, y reducen notablemente la curva de entrada para desarrolladores nuevos: ahora las reglas no solo se pueden leer, sino también recibir del agente aplicadas en código ya hecho.
+
+Lo segundo que ayuda son las propias versiones de TCA. En la 1.25, Point-Free marcó las APIs que desaparecerán en la 2.0, pero de forma suave: por defecto el compilador no dice nada. El modo estricto se activa con un trait del paquete:
+
+```swift
+// Package.swift. En un proyecto de Xcode, los traits del paquete van en project.pbxproj
+.package(
+    url: "https://github.com/pointfreeco/swift-composable-architecture",
+    from: "1.25.0",
+    traits: ["ComposableArchitecture2Deprecations"]
+)
+```
+
+Lo activé en el proyecto de forma permanente. Ahora, si el agente, por costumbre antigua, encadena efectos con `.concatenate`:
+
+```swift
+return .concatenate(
+    .send(.loadingStarted),
+    .run { send in
+        await send(.itemsLoaded(try? await itemsClient.fetch()))
+    }
+)
+```
+
+recibe al instante un aviso con una pista de qué usar en su lugar:
+
+```text
+warning: 'concatenate' is deprecated: Sequence work directly in a '.run' instead
+```
+
+La migración a la 1.25 la dejamos en cero avisos. Es el mismo principio que en toda la serie: la regla la comprueba el compilador, no yo en la revisión.
+
+## Las reglas que se acumularon en casi un año
+
+Además de los skills, el proyecto tiene una memoria: un conjunto de notas breves que el agente amplía por su cuenta cuando encuentra algo no evidente. Puede ser un bug, una trampa del toolchain o un acuerdo. En casi un año se han juntado unas 180. Abajo están las que tienen que ver directamente con TCA y que, en mi opinión, le servirán a cualquiera que la use con un agente.
+
+### Dependencias, solo a través de `withDependencies`
+
+Nada de mocks manuales de la capa de red. En el test se sustituye exactamente el método del cliente que hace falta, directamente en `withDependencies`, y todo lo que no se sustituye falla como `unimplemented`.
+
+Para que cada test no tenga que enumerar dependencias ruidosas como la analítica, todas las suites están anidadas en una suite base con el trait `.dependencies`:
+
+```swift
+/// Suite base: todas las suites anidadas heredan sus traits.
+@Suite(
+    .serialized,
+    .dependencies {
+        $0.analyticsClient = .noop
+        // Las pantallas envían actions de publicidad de serie: no-op para no fallar por unimplemented.
+        $0.advClient = .disabled
+        // El popup de éxito dispara el háptico; la suite del háptico lo sustituye ella misma por un contador.
+        $0.haptic.success = { }
+        $0.appUpdateClient = .upToDate
+        // ...
+    }
+)
+struct BaseSuite {}
+
+extension BaseSuite {
+    // @MainActor va en cada suite anidada: los actores globales no se heredan con los traits.
+    @MainActor @Suite struct ComplainFeatureTests {
+        // ...
+    }
+}
+```
+
+Las dependencias de negocio, es decir, la red y el almacenamiento, no van aquí. Cada test las define de forma explícita, y así debe ser: así se ve con qué interactúa realmente la funcionalidad. El mismo principio vale para los valores no deterministas: si la funcionalidad usa `@Dependency(\.uuid)`, el test está obligado a poner `$0.uuid = .incrementing`.
+
+### Los timeouts, en el cliente y no en el reducer
+
+Muchos tests usan un reloj «instantáneo»: `$0.continuousClock = ImmediateClock()`. Cualquier `sleep` en ese reloj termina al momento, así que el test no tiene que esperar retrasos intencionados como un debounce.
+
+El problema apareció cuando el timeout se escribió directamente en el reducer, como una carrera de dos tareas: la petición contra `clock.sleep(for:)`. En la app, la petición gana casi siempre. Pero en el test el reloj es instantáneo y la rama del timeout termina primero: la funcionalidad decide que no recibió respuesta, aunque el cliente sustituido habría respondido al instante. Lo peor es que no pasaba en todas partes. Un test pasaba, el de al lado en la misma funcionalidad fallaba, y desde fuera parecía un test inestable.
+
+Antes, el timeout en el reducer con el reloj de las dependencias:
+
+```swift
+return .run { send in
+    let items = await withTaskGroup(of: [Item]?.self) { group in
+        group.addTask { try? await itemsClient.fetch() }
+        group.addTask { try? await clock.sleep(for: .seconds(8)); return nil }
+        let first = await group.next() ?? nil
+        group.cancelAll()
+        return first
+    }
+    await send(.itemsLoaded(items))
+}
+```
+
+La regla: el timeout vive dentro del `liveValue` del `@DependencyClient` correspondiente y usa el reloj real, y el reducer simplemente espera al cliente. En los tests el cliente se sustituye por completo y nunca se llega al timeout:
+
+```swift
+// Reducer: sin carrera, solo la llamada al cliente
+return .run { send in
+    await send(.itemsLoaded(try? await itemsClient.fetch()))
+}
+
+// Cliente: timeout sobre ContinuousClock, los relojes de test no lo tocan
+extension ItemsClient: DependencyKey {
+    static var liveValue: Self {
+        Self(fetch: {
+            try await withTimeout(.seconds(8)) { try await api.fetchItems() }
+        })
+    }
+}
+```
+
+El propio `withTimeout` es aquí la misma carrera de dos tareas, solo que sobre `ContinuousClock()` y no sobre el reloj de `@Dependency`. Y el test comprueba lo que de verdad importa para la funcionalidad: qué hace con la respuesta del cliente y con su error.
+
+### `.merge` no garantiza el orden y `@Presents` cancela los efectos
+
+Una trampa clásica que el agente ha reproducido más de una vez. Una funcionalidad hija dentro de `@Presents`, por ejemplo la pantalla de una pregunta, al pulsar «Eliminar» hace una petición y le avisa al padre de que ya se puede cerrar:
+
+```swift
+// La petición se cancelará: el padre, con el delegate, pone state.details a nil,
+// y TCA cancela todos los efectos de la funcionalidad hija
+case .deleteButtonTapped:
+    return .merge(
+        .run { [id = state.id] send in
+            await send(.deleteResponse(Result { try await networking.deleteQuestion(id) }))
+        },
+        .send(.delegate(.didDelete))
+    )
+```
+
+`.merge` lanza ambos efectos en paralelo. `.send` se ejecuta de inmediato, el padre, en respuesta al delegate, pone `state.details = nil`, y TCA cancela todos los efectos pendientes de la funcionalidad hija, incluida la petición. La pantalla se cierra, pero la petición nunca llega al servidor: en el log de red aparece como cancelada. La corrección: el delegate sale solo de la respuesta a la petición, cuando el borrado ya se ha hecho:
+
+```swift
+case .deleteButtonTapped:
+    return .run { [id = state.id] send in
+        await send(.deleteResponse(Result { try await networking.deleteQuestion(id) }))
+    }
+
+case .deleteResponse(.success):
+    return .send(.delegate(.didDelete))
+
+case .deleteResponse(.failure):
+    // No hubo borrado, así que no cerramos la pantalla
+    return .none
+```
+
+Esto lo detecta un test normal del padre con `TestStore`, si el cliente sustituido se comporta como una petición real y no se ejecuta después de cancelarse. Con `.merge`, la petición, por lo general, se cancela antes de llegar al cliente, y el test falla. Cuando el delegate sale de la respuesta, el orden es fijo y el test pasa en verde:
+
+```swift
+@MainActor @Test func deleteRemovesQuestionThenCloses() async {
+    let questionID = 7
+    let deleted = LockIsolated<[Int]>([])
+    let store = TestStore(initialState: Questions.State(details: QuestionDetails.State(id: questionID))) {
+        Questions()
+    } withDependencies: {
+        $0.networking.deleteQuestion = { id in
+            try Task.checkCancellation()  // como una petición real: si se cancela, no llega al servidor
+            deleted.withValue { $0.append(id) }
+        }
+    }
+
+    await store.send(.details(.presented(.deleteButtonTapped)))
+    await store.receive(\.details.presented.deleteResponse)
+    await store.receive(\.details.presented.delegate.didDelete) {
+        $0.details = nil
+    }
+    expectNoDifference(deleted.value, [questionID])
+}
+```
+
+La misma trampa aparece con `dismiss()` en la funcionalidad hija y con `.cancel(id:)` en el padre. La regla general: todo lo que deba terminar antes de que se cierre la pantalla hija tiene que terminar antes del delegate que la cierra. Y si los efectos deben ejecutarse estrictamente en orden, se escriben en un único `.run` con `await send` secuenciales: `.concatenate` está marcado como obsoleto.
+
+### Cada salida de `.run` restablece el flag
+
+Si el reducer pone un flag como `isLoading = true` o `activeUploadID = id` antes de un efecto, cada camino de salida de `.run` debe enviar una action que restablezca ese flag. Un `return` silencioso, un error tragado, una rama `.failure` sin manejar, y la pantalla cree para siempre que el trabajo sigue en marcha.
+
+En nuestro caso esto se convirtió en un deadlock real de la cola de subida de medios. El flag solo lo restablecía la respuesta correcta. Mientras no hubo encima del flag una protección contra ejecuciones repetidas, la fuga pasó desapercibida. En cuanto se añadió, cualquier error silencioso detenía la cola para siempre: el siguiente archivo esperaba una subida que ya nunca iba a terminar.
+
+Antes:
+
+```swift
+case .uploadNext:
+    guard state.activeUploadID == nil, let item = state.queue.first else { return .none }
+    state.activeUploadID = item.id
+    return .run { send in
+        guard let data = item.data else { return }  // el flag se queda puesto
+        guard let remoteID = try? await networking.upload(data) else { return }  // y aquí también
+        await send(.uploadFinished(item.id, remoteID))
+    }
+```
+
+Después: cada rama de error tiene su propia action, y esa action restablece el flag:
+
+```swift
+case .uploadNext:
+    // ...la misma comprobación y el mismo flag
+    return .run { send in
+        guard
+            let data = item.data,
+            let remoteID = try? await networking.upload(data)
+        else {
+            await send(.uploadFailed(item.id))
+            return
+        }
+        await send(.uploadFinished(item.id, remoteID))
+    }
+
+case .uploadFailed(let id):
+    if state.activeUploadID == id { state.activeUploadID = nil }
+    return .none
+```
+
+`cancelInFlight: true` no ayuda aquí: solo actúa cuando el mismo efecto se vuelve a lanzar, y no se volverá a lanzar mientras el flag siga puesto. Esto se detecta con un test de la rama de error. El `TestStore` exhaustivo no deja terminar el test mientras no se reciba la action que restablece el flag:
+
+```swift
+@MainActor @Test func failedUploadReleasesQueue() async {
+    let photoID = 1
+    let store = TestStore(initialState: MediaUpload.State(queue: [.photo(id: photoID)])) {
+        MediaUpload()
+    } withDependencies: {
+        $0.networking.upload = { _ in throw UploadError() }
+    }
+
+    await store.send(.uploadNext) {
+        $0.activeUploadID = photoID
+    }
+    await store.receive(\.uploadFailed) {
+        $0.activeUploadID = nil
+    }
+}
+```
+
+### Test de integración entre padre e hijo
+
+`TestStore` no solo comprueba una funcionalidad aislada, sino también el conjunto completo. Este es el test del perfil de usuario, desde el que se abre el diálogo de denuncia de la primera parte:
+
+```swift
+@MainActor @Test func complainFromProfile() async {
+    let userID = 7
+    let store = TestStore(initialState: UserProfile.State(userID: userID)) {
+        UserProfile()
+    } withDependencies: {
+        $0.networking.complain = { id in #expect(id == userID) }
+    }
+
+    await store.send(.complainButtonTapped) {
+        $0.complain = ComplainFeature.State(contentID: userID)
+    }
+    await store.send(.complain(.presented(.submitButtonTapped))) {
+        $0.complain?.isSubmitting = true
+    }
+    await store.receive(\.complain.presented.complainResponse) {
+        $0.complain?.isSubmitting = false
+    }
+    await store.receive(\.complain.presented.delegate.finished) {
+        $0.complain = nil
+    }
+    await store.receive(\.delegate.showSuccessMessage)
+}
+```
+
+En la primera parte la funcionalidad estaba simplificada. La real tiene además un delegate hacia el padre: con él, el padre cierra el diálogo y muestra un mensaje.
+
+Apertura, envío, cierre por delegate y el mensaje en el padre se comprueban en un solo test que el agente escribe y arregla por su cuenta. Si rompe la navegación entre funcionalidades, no lo verá un tester en el dispositivo, sino la siguiente ejecución de los tests.
+
+### Para cada bug, un test de regresión
+
+Cualquier bug, incluso en código antiguo, se cierra con un test que habría fallado antes de la corrección. Si la raíz del bug y el síntoma visible viven en niveles distintos, son dos tests separados. Para el agente esto es especialmente importante: a menudo refactoriza el código de alrededor y, sin un test así, el bug antiguo volverá sin que nadie lo note.
+
+Un ejemplo. Después de subir un vídeo, el resto de archivos de la cola de medios dejaba de subirse. La raíz resultó ser que la selección del picker no se restablecía y el elemento antiguo volvía a entrar en la cola. Pero el síntoma visible estaba en otro sitio: la cola no pasaba al siguiente archivo. Acabaron siendo dos tests. El primero comprueba que, después de elegir los archivos, el picker se vacía. El segundo comprueba que una cola de dos archivos llega hasta el final. Si alguien quita más adelante el restablecimiento del picker, fallará el primero. Si la cola se rompe por otro motivo, fallará el segundo.
+
+### Si el state es correcto y la UI no, no es el reducer
+
+La regla de diagnóstico principal. Cuando el state después de una action es correcto (se ve en el test o en el log), pero en pantalla aparece otra cosa, no hay que arreglar el reducer. El problema está más abajo: la identity en `ForEach`, el caché de los contenedores lazy o Perception sin rastrear una lectura dentro de un closure escaping. TCA ayuda aquí por la propia separación: como el state lo comprueba un test, el área de búsqueda se reduce de inmediato a la view.
+
+Sin esta regla, el agente propone una y otra vez cambios «defensivos» en el reducer que no cambian nada. Así pasó en la pantalla de gestión de un grupo. En un mismo `LazyVStack` había dos `ForEach`: los miembros y los resultados de búsqueda. En ambos, los id eran números del mismo espacio. El usuario se añadía al grupo, el test mostraba el state correcto, pero en pantalla seguía la fila de búsqueda con el botón «Invitar». SwiftUI la consideraba la misma fila, porque el id coincidía. El agente pasó varias rondas corrigiendo el reducer, cuando lo que había que arreglar era el id:
+
+```swift
+ForEach(store.members, id: \.memberRowID) { ... }       // "member-\(id)"
+ForEach(store.searchResults, id: \.searchRowID) { ... }  // "search-\(id)"
+```
+
+Un caso particular de esta regla, con el que tropezamos dos veces, es un `==` propio que compara solo el `id`. El modelo de una fila de la lista tenía un `==` así:
+
+```swift
+struct Row: Equatable, Identifiable {
+    let id: Int
+    var unit: VolumeUnit
+    var error: String?
+
+    // Así no: un cambio de unit o de error no llegará a la view
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+}
+```
+
+El reducer cambiaba la unidad de medida, el state era correcto, pero debajo de la fila seguía el error de validación antiguo. La causa es que `@ObservableState` solo notifica a la view si el valor nuevo no es igual al antiguo. Y con `==` por id, el elemento «no ha cambiado». La solución es sencilla: quitar el `==` propio y dejar el sintetizado.
+
+Lo traicionero es que un test del reducer no lo detecta. `TestStore` compara el state con ese mismo `==`, y para él las filas con el mismo id son iguales, aunque el reducer no haya cambiado nada. Lo detecta un pequeño test del propio modelo:
+
+```swift
+@Test func rowEqualityIncludesAllFields() {
+    let original = Row(id: 1, unit: .ml)
+    var changed = original
+    changed.unit = .gal
+    #expect(changed != original)
+}
+```
+
+Ahora es lo primero que comprueba el agente cuando una parte de la fila no se vuelve a dibujar.
+
+### No fiarse del agente revisor sin ejecutar
+
+Una vez, el agente revisor propuso con total seguridad «simplificar» los tests. Había una comprobación de que una operación no cambia nada en el state:
+
+```swift
+let unchanged = state
+state.refresh(with: sameItems)
+expectNoDifference(state, unchanged)
+```
+
+El agente propuso sustituirla por `expectDifference` con un `changes:` vacío, presentándolo como la forma integrada de comprobar que «no ha cambiado nada»:
+
+```swift
+expectDifference(state) {
+    state.refresh(with: sameItems)
+} changes: { _ in }
+```
+
+El consejo sonaba verosímil. Después de aplicarlo fallaron cuatro tests. `expectDifference` comprueba un cambio, y un bloque `changes:` vacío no significa para ella «no hay cambios». Está pensada para que la operación cambie algo, y si no ha cambiado nada, falla con el mensaje «No difference detected after applying changes». Para comprobar que «no ha cambiado nada», la forma correcta es la que ya había: una copia y `expectNoDifference`. Desde entonces la regla es simple: un consejo del agente que afecte a los tests solo se acepta después de ejecutarlos.
+
+### Cuidado con el falso verde
+
+El agente lanza los tests concretos con `xcodebuild test -only-testing:`. Todas nuestras suites están anidadas en la suite base, así que su ruta completa empieza por `BaseSuite/`. Si te saltas ese prefijo, xcodebuild no encuentra ningún test y… termina con éxito. El agente ve «los tests han pasado» y sigue adelante:
+
+```bash
+# Antes: 0 tests, pero «** TEST SUCCEEDED **»
+xcodebuild test -only-testing:UnitTests/ComplainFeatureTests …
+
+# Después: ruta a través de la suite base y comprobación del número de tests en el informe
+xcodebuild test -only-testing:UnitTests/BaseSuite/ComplainFeatureTests -resultBundlePath out.xcresult …
+xcrun xcresulttool get test-results summary --path out.xcresult   # totalTestCount debe ser mayor que cero
+```
+
+Por eso, después de la ejecución, el agente está obligado a comprobar que el número de tests ejecutados es mayor que cero. Es un detalle, pero un ciclo de feedback que miente es peor que no tener ninguno.
+
+### Los tests solo comprueban el entorno en el que se ejecutan
+
+En noviembre encontramos un crash al arrancar en iOS 16 y 17. La causa era un `await send(...)` directamente en el cuerpo de `withTaskGroup`. En TCA, `send` establece valores task-local, y el runtime de Swift anterior a iOS 18 lo prohíbe dentro de un grupo de tareas y termina el proceso. A partir de iOS 18 esa comprobación se suavizó.
+
+Antes:
+
+```swift
+return .run { send in
+    await withTaskGroup(of: Item.self) { group in
+        for id in ids { group.addTask { await client.load(id) } }
+        for await item in group {
+            await send(.itemLoaded(item))  // iOS 16/17: el crash ocurre aquí
+        }
+    }
+}
+```
+
+Después: el grupo trabaja en su propia tarea y entrega los resultados a un `AsyncStream`, y `send` se llama ya fuera del grupo:
+
+```swift
+return .run { send in
+    let items = AsyncStream<Item> { continuation in
+        let task = Task {
+            await withTaskGroup(of: Item.self) { group in
+                for id in ids { group.addTask { await client.load(id) } }
+                for await item in group { continuation.yield(item) }
+            }
+            continuation.finish()
+        }
+        continuation.onTermination = { _ in task.cancel() }
+    }
+    for await item in items {
+        await send(.itemLoaded(item))
+    }
+}
+```
+
+No teníamos ningún test que lo hubiera detectado, ni podíamos tenerlo. Los tests unitarios se compilan para la iOS más reciente y se ejecutan en ella, y ahí la comprobación ya se había suavizado, así que todos los tests estaban en verde. La conclusión importa más que la corrección: la iOS mínima soportada hay que comprobarla aparte, en un simulador con esa versión. Ningún `TestStore` sustituye eso. Y el agente tiene una regla nueva: desde un grupo de tareas, los resultados se entregan solo a través de `AsyncStream`, y `send` dentro del grupo está prohibido.
+
+## Qué pasa cuando la app crece
+
+Prácticamente todo este año he escrito con la ayuda del agente, mientras yo reviso y le doy indicaciones. Mis cambios suelen tocar la lógica: matices de producto, casos límite, cosas que el agente no podía saber. Los cambios de arquitectura son muy pocos.
+
+Mientras tanto, la app sigue creciendo activamente. Hoy son unas 89.000 líneas de Swift, 75 reducers y más de 1200 tests. La app está en la App Store. Y a medida que crece el número de funcionalidades, no noto degradación ni en la calidad del código generado ni en el mantenimiento. Una funcionalidad nueva no rompe las antiguas, porque las antiguas están cubiertas por tests y la nueva está escrita con las mismas reglas.
+
+Creo que el mérito es precisamente de la elección de arquitectura. Y se ve directamente en los números: medí mi velocidad en dos semestres idénticos del mismo proyecto. El code output creció un 81 %, la delivery cadence un 48 % y el feature throughput un 38 %. La imagen mes a mes está en la [página de estadísticas](/es/stats/). Pero para mí importa más otra cosa: como el código se genera bien de forma consistente, puedo concentrarme en el producto y no en mantener la base de código en estado funcional.
+
+## Inconvenientes
+
+- **La curva de entrada.** TCA sigue exigiendo cambiar la forma de pensar. Los skills la reducen, pero no la eliminan.
+- **Los modelos saben poco.** Sin skills, el agente escribe un TCA desactualizado. Hay que conectarlos sí o sí.
+- **Macros y toolchain.** `@Reducer`, `@ObservableState` y `@DependencyClient` son macros, y al actualizar Xcode a veces se rompe la compilación y hay que arreglarlo con las versiones de los paquetes. En CI hay que permitir las macros por separado.
+- **Tests inestables con relojes.** `ImmediateClock` y `TestClock` son cómodos, pero las carreras con ellos son una categoría de problemas aparte que se lleva horas. Parte de las reglas de arriba vienen justo de ahí.
+- **Los tests solo ven la iOS más reciente.** Los crashes que dependen de la versión del runtime no los detectan los tests unitarios. La versión mínima soportada hay que comprobarla aparte.
+
+## ¿Y si usas MVVM?
+
+Es justo decirlo: si el equipo ya tiene buenas guías de código y arquitectura, no cuesta convertirlas en un skill, y el agente también escribirá bastante bien.
+
+Pero quiero llamar la atención sobre algo: ese skill tendrás que construirlo tú, tropezando con las mismas piedras. MVVM, tan popular hoy, puede verse completamente distinta de un equipo a otro, y no tiene una fuente única de reglas. Hay que preparar reglas lo bastante estrictas y luego mantenerlas. En TCA esas reglas ya están en la propia arquitectura y las comprueba el compilador, y las convenciones actuales las mantienen sus autores. Si quieres probarla, tengo una [plantilla open source en TCA](/es/projects/tca-starter/) con tabs, composición de funcionalidades, dependencias y tests: es un buen punto de partida.
+
+## A modo de conclusión
+
+La arquitectura en iOS ha ido evolucionando de una forma u otra. Primero fueron MVC y, para muchos, VIPER y arquitecturas parecidas. Con la llegada de Rx vinieron las arquitecturas reactivas. Me parece que el siguiente paso, junto con Observation y el desarrollo con IA, no es solo la adopción masiva de MVVM, sino también de TCA. Cuando el código lo escribe cada vez más un agente, gana la arquitectura en la que el error se ve antes.
+
+*El comienzo de la serie es la [primera parte](/es/blog/tca-for-ai-agents/): por qué una arquitectura estricta y `TestStore` le dan al agente el mejor ciclo de feedback.*
