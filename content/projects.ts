@@ -231,6 +231,71 @@ export const projects: Project[] = [
     },
   },
   {
+    slug: "oopsify",
+    kind: "product",
+    featured: false,
+    // Started in 2024 (month not given; only the year is shown), on the App Store since January 21, 2025.
+    period: { start: "2024-01" },
+    released: "2025-01-21",
+    applicationCategory: "MultimediaApplication",
+    tech: ["SwiftUI", "TCA", "Python", "iOS", "Agent loop"],
+    links: [{ kind: "appstore", url: "https://apps.apple.com/app/oopsify-ai-video-generator/id6738607311" }],
+    media: [],
+    i18n: {
+      en: {
+        title: "Oopsify",
+        role: "Solo developer",
+        tagline: "An iPhone app with AI video and photo effects. My first full-fledged product, and the project where I keep trying out new approaches.",
+        description: [
+          "Oopsify turns photos into videos with AI: it brings pictures to life, adds emotions to faces and makes clips from a text description.",
+          "I started it in 2024. The iOS app is written in SwiftUI and TCA, the backend in Python.",
+          "It is my first full-fledged product and the first app that gave me a steady income, and it is still profitable. I develop it as a solo developer and do the marketing myself.",
+          "Oopsify is the project where I test new approaches for myself again and again. In 2025 it became the first app where I applied an agentic approach to development: with an agent loop I rewrote it completely on a new architecture. It is also my first project where I wrote not only the iOS app but the backend too.",
+        ],
+        highlights: [
+          "My first full-fledged product and my first app with a steady income, still profitable",
+          "My first project built with an agentic approach (2025): fully rewritten on a new architecture with an agent loop",
+          "Both the iOS app (SwiftUI + TCA) and the backend (Python) are written by me",
+          "Marketing and growth, solo",
+        ],
+      },
+      ru: {
+        title: "Oopsify",
+        role: "Соло-разработчик",
+        tagline: "Приложение для iPhone с AI-видео и фото-эффектами. Мой первый полноценный продукт и проект, в котором я снова и снова пробую новые подходы.",
+        description: [
+          "Oopsify превращает фото в видео с помощью AI: оживляет снимки, добавляет лицам эмоции и делает ролики по текстовому описанию.",
+          "Я начал его в 2024 году. iOS-приложение написано на SwiftUI и TCA, бэкенд — на Python.",
+          "Это мой первый полноценный продукт и первое приложение, с которого я стал получать стабильный доход, и оно прибыльно до сих пор. Развиваю его как соло-разработчик и сам занимаюсь маркетингом.",
+          "Oopsify — проект, в котором я снова и снова тестирую для себя новые подходы. В 2025 году это стало первое приложение, где я применил агентский подход к разработке: с помощью agent loop я полностью переписал его на новую архитектуру. И это мой первый проект, где я написал не только iOS-приложение, но и бэкенд.",
+        ],
+        highlights: [
+          "Первый полноценный продукт и первое приложение со стабильным доходом, прибыльно до сих пор",
+          "Первый проект на агентском подходе к разработке (2025): полностью переписан на новую архитектуру с помощью agent loop",
+          "iOS-приложение (SwiftUI + TCA) и бэкенд (Python) написаны мной",
+          "Маркетинг и развитие — сам, соло",
+        ],
+      },
+      es: {
+        title: "Oopsify",
+        role: "Desarrollador en solitario",
+        tagline: "Una app para iPhone con efectos de vídeo y foto con IA. Mi primer producto completo y el proyecto en el que pruebo una y otra vez nuevos enfoques.",
+        description: [
+          "Oopsify convierte fotos en vídeos con IA: da vida a las imágenes, añade emociones a las caras y crea clips a partir de una descripción de texto.",
+          "Lo empecé en 2024. La app de iOS está escrita en SwiftUI y TCA, y el backend en Python.",
+          "Es mi primer producto completo y la primera app que me dio ingresos estables, y sigue siendo rentable. La desarrollo en solitario y me encargo yo mismo del marketing.",
+          "Oopsify es el proyecto en el que pruebo para mí nuevos enfoques una y otra vez. En 2025 fue la primera app en la que apliqué un enfoque agéntico al desarrollo: con un agent loop la reescribí por completo sobre una nueva arquitectura. También es mi primer proyecto en el que escribí no solo la app de iOS, sino también el backend.",
+        ],
+        highlights: [
+          "Mi primer producto completo y mi primera app con ingresos estables, todavía rentable",
+          "Mi primer proyecto con un enfoque agéntico (2025): reescrito por completo sobre una nueva arquitectura con un agent loop",
+          "La app de iOS (SwiftUI + TCA) y el backend (Python) los he escrito yo",
+          "Marketing y crecimiento, en solitario",
+        ],
+      },
+    },
+  },
+  {
     slug: "alfa-bank",
     kind: "product",
     featured: true,
