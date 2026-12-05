@@ -7,6 +7,7 @@ import { projectThemes } from "@/content/types";
 import { LoopClip } from "@/components/projects/LoopClip";
 import { MediaGallery } from "@/components/projects/MediaGallery";
 import { NuclearWarsLanding } from "@/components/projects/nuclear-wars/NuclearWarsLanding";
+import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { ProjectBadges } from "@/components/projects/ProjectBadges";
 import { ProjectLinks } from "@/components/projects/ProjectLinks";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -54,6 +55,7 @@ export default async function ProjectPage({ params }: Props) {
   const description = [p.tagline, ...p.description].join(" ");
   const me = personRef(locale);
   const images = project.media.filter((m) => m.type === "image").map((m) => `${SITE_URL}${m.src}`);
+  const image = images[0] ?? (project.icon && `${SITE_URL}${project.icon}`);
   const videos = project.media.flatMap((m) => m.type === "youtube" ? [{
     "@type": "VideoObject",
     name: p.title,
@@ -75,7 +77,8 @@ export default async function ProjectPage({ params }: Props) {
         installUrl: project.links.find((l) => l.kind === "appstore")?.url,
         offers: { "@type": "Offer", price: project.price ?? "0", priceCurrency: "USD" },
         datePublished: project.released ?? `${project.period.start}-01`,
-        ...(images.length ? { screenshot: images, image: images[0] } : {}),
+        ...(images.length ? { screenshot: images } : {}),
+        ...(image ? { image } : {}),
         ...(videos.length ? { video: videos[0] } : {}),
         ...(project.awards ? { award: project.awards } : {}),
         ...(project.ownership === "contributor" ? { contributor: me } : { author: me, creator: me }),
@@ -126,7 +129,7 @@ export default async function ProjectPage({ params }: Props) {
       <p className="mt-6 text-xs uppercase tracking-wider text-muted">
         {dict.projects.kinds[project.kind]} · <span className="tnum">{formatPeriod(project.period.start, project.period.end, dict.home.present, locale)}</span>
       </p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{p.title}</h1>
+      <h1 className="mt-2 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl"><ProjectIcon src={project.icon} size={44} />{p.title}</h1>
       <p className="mt-2 text-lg text-ink2">{p.tagline}</p>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <ProjectLinks links={project.links} locale={locale} dict={dict} />

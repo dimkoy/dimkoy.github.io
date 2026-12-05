@@ -8,6 +8,7 @@ export const projects: Project[] = [
     period: { start: "2026-09" },
     externalUrl: "https://foundersai.dmitriicherviakov.com",
     tech: ["Swift", "SwiftUI", "macOS", "iOS", "App Store Connect API", "Swift Charts", "Python", "Claude API"],
+    icon: "/media/founders-ai/icon.webp",
     links: [],
     media: [],
     i18n: {
@@ -62,6 +63,8 @@ export const projects: Project[] = [
     platform: "visionOS, iOS, iPadOS",
     applicationCategory: "GameApplication",
     tech: ["Swift", "SwiftUI", "RealityKit", "visionOS", "iOS", "iPadOS", "ARKit", "GameKit", "Swift Concurrency", "Claude Code"],
+    // The App Store icon of version 1.8; replace with the new one once 1.9 is out.
+    icon: "/media/nuclear-wars/icon.webp",
     links: [
       { kind: "appstore", url: "https://apps.apple.com/us/app/nuclear-wars/id6787667058?platform=vision", label: { en: "App Store · Apple Vision Pro", ru: "App Store · Apple Vision Pro", es: "App Store · Apple Vision Pro" } },
       { kind: "appstore", url: "https://apps.apple.com/us/app/nuclear-wars/id6787667058?platform=iphone", label: { en: "App Store · iPhone & iPad", ru: "App Store · iPhone и iPad", es: "App Store · iPhone y iPad" } },
@@ -160,7 +163,8 @@ export const projects: Project[] = [
     slug: "growdiaries",
     kind: "product",
     featured: true,
-    period: { start: "2025-05" },
+    // Ended in 2026 (month not given; only the years are shown).
+    period: { start: "2025-05", end: "2026-01" },
     tech: ["Swift", "SwiftUI", "TCA", "Swift Concurrency", "Xcode Cloud", "Firebase", "Claude Code"],
     links: [
       { kind: "appstore", url: "https://apps.apple.com/app/growdiary/id6739211123" },
@@ -239,7 +243,11 @@ export const projects: Project[] = [
     released: "2025-01-21",
     applicationCategory: "MultimediaApplication",
     tech: ["SwiftUI", "TCA", "Python", "iOS", "Agent loop"],
-    links: [{ kind: "appstore", url: "https://apps.apple.com/app/oopsify-ai-video-generator/id6738607311" }],
+    icon: "/media/oopsify/icon.webp",
+    links: [
+      { kind: "appstore", url: "https://apps.apple.com/app/oopsify-ai-video-generator/id6738607311" },
+      { kind: "web", url: "https://oopsify.org", label: { en: "oopsify.org", ru: "oopsify.org", es: "oopsify.org" } },
+    ],
     media: [],
     i18n: {
       en: {

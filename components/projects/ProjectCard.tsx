@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { projectUrl } from "@/content/projects";
 import type { Project } from "@/content/types";
 import { formatPeriod } from "@/lib/format";
@@ -17,7 +18,7 @@ export function ProjectCard({ project, locale, dict, headingLevel = "h3" }: Prop
         <span className="uppercase tracking-wider">{dict.projects.kinds[project.kind]}</span>
         <span className="tnum">{formatPeriod(project.period.start, project.period.end, dict.home.present, locale)}</span>
       </div>
-      <H className="mt-2 text-lg font-semibold group-hover:text-accent">{p.title}{external && <span aria-hidden="true"> ↗</span>}</H>
+      <H className="mt-2 flex items-center gap-2 text-lg font-semibold group-hover:text-accent"><ProjectIcon src={project.icon} size={28} />{p.title}{external && <span aria-hidden="true"> ↗</span>}</H>
       <p className="mt-1 text-sm text-ink2">{p.tagline}</p>
       {project.metrics && (
         <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
