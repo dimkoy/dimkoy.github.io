@@ -1,0 +1,11 @@
+/* ---------- Nuclear Wars landing, 1.9 additions ----------
+   Imported by NuclearWarsLanding.tsx; the rest of the landing's rules are in app/globals.css. Unlayered like those,
+   so a selector here wins by specificity, not by order. */
+
+/* Taller model slots for the 1.9 unit models (base rule: .nw-unit-slot in globals.css). */
+.nw-unit .nw-unit-slot { height: 11rem; }
+@media (min-width: 640px) { .nw-unit .nw-unit-slot { height: 14rem; } }
+
+/* The 1.9 hero clip strikes near the right edge of its frame (Drigumar): on narrow screens show more of the right side
+   (base rule: .nw-hero-video, object-position 70%, in globals.css). */
+@media (max-width: 1023px) { .nw-hero .nw-hero-video { object-position: 88% 50%; } }

@@ -1,20 +1,21 @@
 /** Shared plumbing of the landing's WebGL canvases (NuclearSky, UnitShowcase). */
 
 /**
- * Loads a three.js module after hydration and runs `setup` with it; returns the cleanup for a React effect.
- * A throw in `setup` — no WebGL — leaves the page with its static fallback.
+ * Runs `load` (a three.js module and its models) and then `setup` with the result; returns the cleanup for a React
+ * effect. Without WebGL nothing is loaded; a failed load — offline, a missing file — or a throw in `setup` leaves the
+ * page with its static fallback.
  */
 export function lazyThree<M>(load: () => Promise<M>, setup: (module: M) => () => void): () => void {
+  if (!hasWebGL()) return () => {};
   let cancelled = false;
   let cleanup = () => {};
-  load().then((module) => {
-    if (cancelled) return;
-    try {
-      cleanup = setup(module);
-    } catch {
-      // No WebGL.
-    }
-  });
+  load()
+    .then((module) => {
+      if (!cancelled) cleanup = setup(module);
+    })
+    .catch(() => {
+      // The static fallback stays.
+    });
   return () => {
     cancelled = true;
     cleanup();
@@ -40,4 +41,15 @@ export function rafLoop(step: (dt: number) => void) {
       cancelAnimationFrame(frame);
     },
   };
+}
+
+let webgl: boolean | undefined;
+/** Probed on a throwaway canvas, so three.js never gets to log a failed context. */
+function hasWebGL() {
+  if (webgl === undefined) {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    webgl = !!gl;
+  }
+  return webgl;
 }

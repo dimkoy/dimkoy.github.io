@@ -1,3 +1,4 @@
+import "./landing.css";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { nuclearWarsLanding as copy } from "@/content/landings/nuclear-wars";
@@ -7,7 +8,6 @@ import { LoopClip } from "@/components/projects/LoopClip";
 import { MediaGallery } from "@/components/projects/MediaGallery";
 import { ProjectBadges } from "@/components/projects/ProjectBadges";
 import { ProjectLinks } from "@/components/projects/ProjectLinks";
-import { formatPeriod } from "@/lib/format";
 import { localePath, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { getLegalDocs } from "@/lib/legal";
@@ -21,13 +21,15 @@ import { UnitShowcase } from "./UnitShowcase";
 /** Clip that loops behind the hero (in project.inline). */
 const HERO_CLIP = "/media/nuclear-wars/clip-explosions.mp4";
 const NO_WINNERS_IMAGE = "/media/nuclear-wars/impact.webp";
+/** App Store icon of version 1.9 (512 px), shown above the slogan. */
+const LOGO = "/media/nuclear-wars/logo.webp";
 
 const delay = (i: number) => ({ "--i": i }) as CSSProperties;
 
 /**
- * Landing-style page of Nuclear Wars: full-screen hero, what's new in 1.7 (video and changes), the iPhone and iPad version, the three match phases with gameplay clips, the
- * "no winners" hook, units, metrics, gallery, the build story and a closing call to action — over a sky of
- * missiles (`NuclearSky`). Motion lives in the `[data-project-theme="nuclear-wars"]` rules of app/globals.css.
+ * Landing-style page of Nuclear Wars: full-screen hero with the app icon, units, the three match phases with gameplay clips,
+ * the "no winners" hook, the iPhone and iPad version, metrics, gallery, the build story and a closing call to action — over a
+ * sky of missiles (`NuclearSky`). Motion lives in the `[data-project-theme="nuclear-wars"]` rules of app/globals.css; 1.9 additions in ./landing.css.
  */
 export function NuclearWarsLanding({ project, locale, dict }: { project: Project; locale: Locale; dict: Dictionary }) {
   const p = project.i18n[locale];
@@ -36,7 +38,6 @@ export function NuclearWarsLanding({ project, locale, dict }: { project: Project
   const hero = clip(HERO_CLIP);
   // One listing for every platform: drop `?platform=` so the shared CTA opens the neutral store page.
   const appStore = project.links.find((l) => l.kind === "appstore")?.url?.split("?")[0];
-  const ticker = copy.ticker[locale];
   const legalDocs = getLegalDocs(project.slug);
   const legalLabels: Record<string, string> = dict.projects.legal.docs;
 
@@ -52,11 +53,15 @@ export function NuclearWarsLanding({ project, locale, dict }: { project: Project
           <p className="text-sm"><Link href={localePath(locale, "/projects")} className="text-muted hover:text-ink">← {dict.actions.backToProjects}</Link></p>
           <div className="flex flex-1 items-center py-10">
             <div className="relative z-10 max-w-2xl">
-              <p className="nw-eyebrow">
-                <span className="nw-live" aria-hidden="true" />
-                {copy.eyebrow[locale]}
-                <span className="hidden sm:inline">· <span className="tnum">{formatPeriod(project.period.start, project.period.end, dict.home.present, locale)}</span></span>
-              </p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={LOGO}
+                alt={copy.logoAlt[locale]}
+                width={512}
+                height={512}
+                fetchPriority="high"
+                className="size-[88px] rounded-[22%] shadow-[0_0_44px_rgba(255,190,40,0.28)] sm:size-28"
+              />
               <p className="nw-type mt-5 text-sm font-bold tracking-[0.18em] text-accent sm:text-base">
                 <span className="sr-only">{copy.slogan[locale]}</span>
                 <span aria-hidden="true">
@@ -76,65 +81,24 @@ export function NuclearWarsLanding({ project, locale, dict }: { project: Project
         </div>
       </section>
 
-      {/* Ticker */}
-      <div className="nw-bleed nw-ticker">
-        <ul className="sr-only">{ticker.map((t) => <li key={t}>{t}</li>)}</ul>
-        <div className="nw-ticker-track" aria-hidden="true">
-          {[0, 1].map((copyIndex) => (
-            <div key={copyIndex} className="nw-ticker-row">
-              {ticker.map((t) => <span key={t}>{t}<b>✦</b></span>)}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Version 1.7 */}
+      {/* Units */}
       <section className="pt-24">
         <header data-reveal className="max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-accent">{copy.update.kicker[locale]}</p>
-          <h2 className="nw-h2 mt-3">{copy.update.title[locale]}</h2>
-          <p className="mt-4 text-lg text-ink2">{copy.update.lead[locale]}</p>
+          <h2 className="nw-h2">{copy.unitsTitle[locale]}</h2>
+          <p className="mt-4 text-lg text-ink2">{copy.unitsLead[locale]}</p>
         </header>
-        <figure className="mt-10" data-reveal>
-          <div className="aspect-video overflow-hidden rounded-xl border border-line bg-surface">
-            <iframe
-              className="h-full w-full"
-              src={`https://www.youtube-nocookie.com/embed/${copy.update.video.id}`}
-              title={copy.update.video.title[locale]}
-              allow="accelerometer; encrypted-media; picture-in-picture"
-              allowFullScreen
-              loading="lazy"
-            />
-          </div>
-          <figcaption className="mt-3 text-center text-xs tracking-wide text-muted">{copy.update.video.caption[locale]}</figcaption>
-        </figure>
-        <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {copy.update.items.map((item, i) => (
-            <li key={item.name.en} className="nw-card" data-reveal style={delay(i)}>
-              <p className="font-bold text-ink">{item.name[locale]}</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink2">{item.text[locale]}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* iPhone and iPad */}
-      <section className="pt-24">
-        <header data-reveal className="max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-accent">{copy.mobile.kicker[locale]}</p>
-          <h2 className="nw-h2 mt-3">{copy.mobile.title[locale]}</h2>
-          <p className="mt-4 text-lg text-ink2">{copy.mobile.lead[locale]}</p>
-        </header>
-        <ul className="mt-10 grid gap-3 sm:grid-cols-3">
-          {copy.mobile.modes.map((m, i) => (
-            <li key={m.name.en} className="nw-card" data-reveal style={delay(i)}>
-              <p className="font-bold text-ink">{m.name[locale]}</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink2">{m.text[locale]}</p>
-            </li>
-          ))}
-        </ul>
-        <div className="nw-wide mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2" data-reveal>
-          <ImageLightbox images={copy.mobile.screenshots.map((s) => ({ ...s, alt: s.alt[locale] }))} labels={dict.projects.gallery} />
+        <div className="nw-wide mt-10" data-reveal>
+          <UnitShowcase>
+            <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+              {copy.units.map((u) => (
+                <li key={u.kind} className="nw-card nw-unit">
+                  <div data-unit-slot={u.kind} className="nw-unit-slot"><UnitIcon kind={u.kind} /></div>
+                  <p className="mt-3 font-bold text-ink">{u.name[locale]}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-ink2">{u.text[locale]}</p>
+                </li>
+              ))}
+            </ul>
+          </UnitShowcase>
         </div>
       </section>
 
@@ -180,21 +144,23 @@ export function NuclearWarsLanding({ project, locale, dict }: { project: Project
         </div>
       </section>
 
-      {/* Units */}
+      {/* iPhone and iPad */}
       <section className="pt-24">
-        <h2 className="nw-h2" data-reveal>{copy.unitsTitle[locale]}</h2>
-        <div className="nw-wide mt-10" data-reveal>
-          <UnitShowcase>
-            <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              {copy.units.map((u) => (
-                <li key={u.kind} className="nw-card nw-unit">
-                  <div data-unit-slot={u.kind} className="nw-unit-slot"><UnitIcon kind={u.kind} /></div>
-                  <p className="mt-3 font-bold text-ink">{u.name[locale]}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-ink2">{u.text[locale]}</p>
-                </li>
-              ))}
-            </ul>
-          </UnitShowcase>
+        <header data-reveal className="max-w-2xl">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-accent">{copy.mobile.kicker[locale]}</p>
+          <h2 className="nw-h2 mt-3">{copy.mobile.title[locale]}</h2>
+          <p className="mt-4 text-lg text-ink2">{copy.mobile.lead[locale]}</p>
+        </header>
+        <ul className="mt-10 grid gap-3 sm:grid-cols-3">
+          {copy.mobile.modes.map((m, i) => (
+            <li key={m.name.en} className="nw-card" data-reveal style={delay(i)}>
+              <p className="font-bold text-ink">{m.name[locale]}</p>
+              <p className="mt-1 text-sm leading-relaxed text-ink2">{m.text[locale]}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="nw-wide mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2" data-reveal>
+          <ImageLightbox images={copy.mobile.screenshots.map((s) => ({ ...s, alt: s.alt[locale] }))} labels={dict.projects.gallery} />
         </div>
       </section>
 

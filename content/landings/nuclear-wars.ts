@@ -6,10 +6,10 @@ export type UnitKind = "silo" | "radar" | "abm" | "submarine" | "airbase";
 
 export const nuclearWarsLanding = {
   slogan: { en: "THE WORLD IS YOUR WAR ROOM", ru: "ВЕСЬ МИР — ВАШ ШТАБ", es: "EL MUNDO ES TU SALA DE GUERRA" } satisfies Localized,
-  eyebrow: {
-    en: "Global RTS for Apple Vision Pro, iPhone and iPad",
-    ru: "Глобальная RTS для Apple Vision Pro, iPhone и iPad",
-    es: "RTS global para Apple Vision Pro, iPhone y iPad",
+  logoAlt: {
+    en: "Nuclear Wars app icon: a neon radiation sign",
+    ru: "Иконка Nuclear Wars: неоновый знак радиации",
+    es: "Icono de Nuclear Wars: un símbolo de radiación de neón",
   } satisfies Localized,
   skyHint: {
     en: "Click the sky to launch",
@@ -17,86 +17,9 @@ export const nuclearWarsLanding = {
     es: "Haz clic en el cielo para lanzar",
   } satisfies Localized,
   scroll: { en: "Scroll", ru: "Листайте", es: "Desliza" } satisfies Localized,
-  ticker: {
-    en: ["Apple Vision Pro", "iPhone & iPad", "Cross-play", "Up to 6 players", "Game Center", "1–5 AI commanders", "No ads", "No accounts", "No data collection", "10 languages", "Native RealityKit"],
-    ru: ["Apple Vision Pro", "iPhone и iPad", "Кросс-плей", "До 6 игроков", "Game Center", "1–5 ИИ-командующих", "Без рекламы", "Без аккаунтов", "Без сбора данных", "10 языков", "Нативный RealityKit"],
-    es: ["Apple Vision Pro", "iPhone y iPad", "Juego cruzado", "Hasta 6 jugadores", "Game Center", "1–5 comandantes IA", "Sin anuncios", "Sin cuentas", "Sin recogida de datos", "10 idiomas", "RealityKit nativo"],
-  } satisfies Localized<string[]>,
-  update: {
-    kicker: { en: "Version 1.7", ru: "Версия 1.7", es: "Versión 1.7" } satisfies Localized,
-    title: { en: "Intercepts you can watch.", ru: "Перехват, который видно.", es: "Intercepciones que se ven." } satisfies Localized,
-    lead: {
-      en: "Version 1.7 rebuilt the intercepts and all of the sound, on Apple Vision Pro, iPhone and iPad.",
-      ru: "В версии 1.7 переделаны перехваты и весь звук — на Apple Vision Pro, iPhone и iPad.",
-      es: "La versión 1.7 rehace las intercepciones y todo el sonido, en Apple Vision Pro, iPhone y iPad.",
-    } satisfies Localized,
-    video: {
-      id: "hlTb57c13Dw",
-      title: {
-        en: "What’s new in Nuclear Wars 1.7 (Apple Vision Pro, iPhone, iPad)",
-        ru: "Что нового в Nuclear Wars 1.7 (Apple Vision Pro, iPhone, iPad)",
-        es: "Novedades de Nuclear Wars 1.7 (Apple Vision Pro, iPhone, iPad)",
-      } satisfies Localized,
-      caption: {
-        en: "What’s new in 1.7 in under a minute, on Apple Vision Pro, iPhone and iPad.",
-        ru: "Что нового в 1.7 — меньше чем за минуту, на Apple Vision Pro, iPhone и iPad.",
-        es: "Las novedades de la 1.7 en menos de un minuto, en Apple Vision Pro, iPhone y iPad.",
-      } satisfies Localized,
-    },
-    items: [
-      {
-        name: { en: "Interceptors chase missiles down", ru: "Перехватчик догоняет ракету", es: "El interceptor persigue al misil" },
-        text: {
-          en: "A shot-down missile no longer vanishes in a flash: it keeps flying until an interceptor catches it and destroys it in mid-air.",
-          ru: "Сбитая ракета больше не исчезает во вспышке: она летит дальше, перехватчик догоняет её и уничтожает взрывом в воздухе.",
-          es: "Un misil derribado ya no desaparece en un destello: sigue volando hasta que un interceptor lo alcanza y lo destruye en el aire.",
-        },
-      },
-      {
-        name: { en: "Its own soundtrack", ru: "Свой саундтрек", es: "Banda sonora propia" },
-        text: {
-          en: "A driving techno track for matches and a new menu theme. Music switches on and off in the menu and mid-match.",
-          ru: "Напористый техно-трек для матчей и новая тема меню. Музыку можно включить или выключить в меню и прямо в матче.",
-          es: "Un tema techno enérgico para las partidas y un nuevo tema de menú. La música se activa o desactiva en el menú y durante la partida.",
-        },
-      },
-      {
-        name: { en: "Reworked sound effects", ru: "Новые звуковые эффекты", es: "Efectos de sonido renovados" },
-        text: {
-          en: "Launches, intercepts, alerts, radar pings and unit placement all got new sounds.",
-          ru: "Пуски, перехваты, тревоги, сигналы радаров и расстановка юнитов звучат по-новому.",
-          es: "Lanzamientos, intercepciones, alertas, señales de radar y despliegue de unidades suenan de nuevo.",
-        },
-      },
-      {
-        name: { en: "Phases voiced in 10 languages", ru: "Фазы озвучены на 10 языках", es: "Fases con voz en 10 idiomas" },
-        text: {
-          en: "Every phase change is now announced by voice, in all 10 of the game’s languages.",
-          ru: "Смена фазы теперь объявляется голосом — на всех 10 языках игры.",
-          es: "Cada cambio de fase se anuncia ahora con voz, en los 10 idiomas del juego.",
-        },
-      },
-      {
-        name: { en: "Quick unit switching", ru: "Быстрая смена юнитов", es: "Cambio rápido de unidad" },
-        text: {
-          en: "Quickly switch between units of the same type, with a sound on every switch and haptic feedback on iPhone and iPad.",
-          ru: "Быстро переключайтесь между юнитами одного типа: у переключения есть звук, а на iPhone и iPad — тактильный отклик.",
-          es: "Cambia rápido entre unidades del mismo tipo, con sonido en cada cambio y respuesta háptica en iPhone y iPad.",
-        },
-      },
-      {
-        name: { en: "3D globe first", ru: "Сразу на 3D-глобусе", es: "Primero, el globo 3D" },
-        text: {
-          en: "On iPhone and iPad every match now opens on the 3D globe; the 2D map is one tap away.",
-          ru: "На iPhone и iPad каждый матч теперь открывается на 3D-глобусе, а 2D-карта — в одном касании.",
-          es: "En iPhone y iPad cada partida empieza ahora en el globo 3D; el mapa 2D está a un toque.",
-        },
-      },
-    ] satisfies { name: Localized; text: Localized }[],
-  },
   mobile: {
     kicker: { en: "Cross-play", ru: "Кросс-плей", es: "Juego cruzado" } satisfies Localized,
-    title: { en: "Now on iPhone and iPad.", ru: "Теперь на iPhone и iPad.", es: "Ahora en iPhone y iPad." } satisfies Localized,
+    title: { en: "Also on iPhone and iPad.", ru: "И на iPhone, и на iPad.", es: "También en iPhone y iPad." } satisfies Localized,
     lead: {
       en: "The same war, built for touch — and cross-play puts iPhone, iPad and Apple Vision Pro commanders in the same match.",
       ru: "Та же война, только под пальцы — а кросс-плей сводит командующих с iPhone, iPad и Apple Vision Pro в одном матче.",
@@ -244,6 +167,11 @@ export const nuclearWarsLanding = {
     },
   } satisfies Record<string, Localized>,
   unitsTitle: { en: "Five units. Real trade-offs.", ru: "Пять юнитов. Настоящие компромиссы.", es: "Cinco unidades. Compromisos reales." } satisfies Localized,
+  unitsLead: {
+    en: "The game’s own 3D models in your side’s color: a silo with a hatch and a missile inside, a radar with a turning dish, an ABM battery, a submarine and an airbase with a bomber on the runway.",
+    ru: "Модели прямо из игры, в цвете вашей стороны: шахта с люком и ракетой внутри, радар с вращающейся тарелкой, батарея ПРО, подлодка и авиабаза с бомбардировщиком на полосе.",
+    es: "Los modelos 3D del propio juego, con el color de tu bando: un silo con escotilla y un misil dentro, un radar de antena giratoria, una batería ABM, un submarino y una base aérea con un bombardero en la pista.",
+  } satisfies Localized,
   units: [
     {
       kind: "silo",
@@ -268,7 +196,7 @@ export const nuclearWarsLanding = {
     {
       kind: "airbase",
       name: { en: "Airbase", ru: "Авиабаза", es: "Base aérea" },
-      text: { en: "Puts aircraft over the globe.", ru: "Поднимает авиацию над глобусом.", es: "Pone aviones sobre el globo." },
+      text: { en: "Sends bombers over the globe.", ru: "Поднимает бомбардировщики над глобусом.", es: "Envía bombarderos sobre el globo." },
     },
   ] satisfies { kind: UnitKind; name: Localized; text: Localized }[],
   metricsTitle: { en: "By the numbers", ru: "В цифрах", es: "En cifras" } satisfies Localized,

@@ -1,36 +1,167 @@
 import {
   AdditiveBlending,
-  BoxGeometry,
   CanvasTexture,
   Color,
-  ConeGeometry,
-  CylinderGeometry,
+  DoubleSide,
   Group,
+  LatheGeometry,
   Mesh,
-  MeshStandardMaterial,
-  SphereGeometry,
+  MeshBasicMaterial,
   SRGBColorSpace,
+  Vector2,
   WebGLRenderer,
-  type BufferGeometry,
+  type Material,
+  type MeshStandardMaterial,
   type Object3D,
 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { UnitKind } from "@/content/landings/nuclear-wars";
 
 /**
- * The game's unit and missile models, ported 1:1 from NuclearComand/Globe/UnitEntityFactory.swift and
- * MissileLayer.swift: the same primitives, proportions (fractions of the unit size, here 1) and colors. The game
- * draws them unlit; here they are lit so the shape reads on a page without the globe around it.
+ * The game's 1.9 unit and missile models: GLB exports of the same Blender scenes that ship as
+ * NuclearComand/Resources/Units/unit_*.usdz (public/media/nuclear-wars/models). Materials come by name —
+ * `Body` (dark metal, kept), `Accent` and `Paint` (placeholders, recolored to the side as UnitModels.recolor does).
+ * The flying missile is the silo's missile in its flight look, with the game's teardrop flame (MissileFlame).
  */
 
 export const OWN = "#39ff14";
 export const ENEMY = "#ff3b30";
-const STEEL = "#8c8c8c";
-const FLAME = "#ff8c1a";
-
-const SEGMENTS = 40;
 
 /** Options of every glow, flash and trail: added onto what is behind, never occluding. */
 export const ADDITIVE = { blending: AdditiveBlending, depthWrite: false, transparent: true } as const;
+
+const MODEL_DIR = "/media/nuclear-wars/models/";
+export type ModelName = UnitKind | "missile";
+const FILES: Record<ModelName, string> = {
+  silo: "unit_silo.glb",
+  radar: "unit_radar.glb",
+  abm: "unit_abm.glb",
+  submarine: "unit_submarine.glb",
+  airbase: "unit_airbase.glb",
+  missile: "missile.glb",
+};
+
+/** Moving parts by node name: the silo's `hatch` and `missile`, the radar's `dish`. */
+export type UnitParts = { root: Object3D; hatch?: Object3D; missile?: Object3D; dish?: Object3D };
+
+/** Emission of the side color on `Accent` and `Paint`, as in UnitModels.recolor. */
+const GLOW: Record<string, number> = { Accent: 1.6, Paint: 0.7 };
+
+let loader: GLTFLoader | null = null;
+const scenes = new Map<ModelName, Promise<Group>>();
+function loadScene(name: ModelName) {
+  let scene = scenes.get(name);
+  if (!scene) {
+    loader ??= new GLTFLoader();
+    scene = loader.loadAsync(MODEL_DIR + FILES[name]).then((gltf) => gltf.scene);
+    scene.catch(() => scenes.delete(name));
+    scenes.set(name, scene);
+  }
+  return scene;
+}
+
+/** Fetches the named GLBs, each file once per page (the sky needs only the 8 KB missile); rejects when one fails. */
+export async function loadModels(names: readonly ModelName[]): Promise<Models> {
+  const loaded = await Promise.all(names.map(loadScene));
+  return new Models(new Map(names.map((name, i) => [name, loaded[i]])));
+}
+
+/** Clones share geometry and per-color materials, so a model owns nothing to dispose. */
+export class Models {
+  private recolored = new Map<string, Material>();
+
+  constructor(private scenes: Map<ModelName, Group>) {}
+
+  private scene(name: ModelName) {
+    const scene = this.scenes.get(name);
+    if (!scene) throw new Error(`model not loaded: ${name}`);
+    return scene;
+  }
+
+  /** Unit in a side's color, base on y = 0; the silo's missile starts hidden, as in the game. */
+  unit(kind: UnitKind, color = OWN): UnitParts {
+    const root = this.scene(kind).clone();
+    root.traverse((o) => {
+      if (o instanceof Mesh) o.material = this.unitMaterial(o.material, color);
+    });
+    const part = (name: string) => root.getObjectByName(name);
+    const parts: UnitParts = { root, hatch: part("hatch"), missile: part("missile"), dish: part("dish") };
+    if (parts.missile) parts.missile.visible = false;
+    return parts;
+  }
+
+  /** The flying ICBM, nose +Y, center at the origin, 1 long; unlit like the game's FlightLook. */
+  missile(color: string): Group {
+    const root = this.scene("missile").clone();
+    root.traverse((o) => {
+      if (o instanceof Mesh) o.material = this.material(`flight-${o.material.name}-${color}`, () =>
+        new MeshBasicMaterial({ color: o.material.name === "Accent" ? towardWhite(color, 0.35) : color }));
+    });
+    return root;
+  }
+
+  private unitMaterial(source: MeshStandardMaterial, color: string): Material {
+    const glow = GLOW[source.name];
+    if (!glow) return source;
+    return this.material(`${source.name}-${color}`, () => {
+      const m = source.clone();
+      m.color.set(color);
+      m.emissive.set(color);
+      m.emissiveIntensity = glow;
+      return m;
+    });
+  }
+
+  private material(key: string, make: () => Material) {
+    let m = this.recolored.get(key);
+    if (!m) this.recolored.set(key, (m = make()));
+    return m;
+  }
+}
+
+/** MissileFlame, in missile lengths (missile.glb is 1 long): an orange teardrop around a short pale core. */
+const FLAME_PARTS = [
+  { length: 0.3252, radius: 0.065, color: new Color(1, 0.52, 0.1), opacity: 0.8 },
+  { length: 0.1626, radius: 0.0293, color: new Color(1, 0.94, 0.72), opacity: 1 },
+];
+let flameShape: { geometry: LatheGeometry; materials: MeshBasicMaterial[] } | null = null;
+
+/**
+ * The game's pulsing exhaust, hanging down (−Y) from its origin — put it at the nozzle. `scale` is the missile
+ * length in the parent's units. Geometry and materials are shared: nothing to dispose.
+ */
+export class Flame {
+  readonly group = new Group();
+  private phase = Math.random() * 10;
+
+  constructor(scale = 1) {
+    flameShape ??= {
+      // Unit teardrop: r(u) = (1 − u)^0.6 · (0.8 + 0.4 sin πu), from the nozzle (y = 0) to the tip (y = −1).
+      geometry: new LatheGeometry(
+        Array.from({ length: 11 }, (_, i) => {
+          const u = 1 - i / 10;
+          return new Vector2((1 - u) ** 0.6 * (0.8 + 0.4 * Math.sin(Math.PI * u)), -u);
+        }),
+        16,
+      ),
+      materials: FLAME_PARTS.map((p) => new MeshBasicMaterial({ color: p.color, opacity: p.opacity, transparent: p.opacity < 1, depthWrite: false, side: DoubleSide })),
+    };
+    FLAME_PARTS.forEach((p, i) => {
+      const mesh = new Mesh(flameShape!.geometry, flameShape!.materials[i]);
+      mesh.scale.set(p.radius * scale, p.length * scale, p.radius * scale);
+      mesh.renderOrder = i;
+      this.group.add(mesh);
+    });
+  }
+
+  /** MissileFlame.flicker at `time` seconds. */
+  update(time: number) {
+    const φ = this.phase;
+    const length = 1 + 0.16 * Math.sin(29 * time + 1.7 * φ) + 0.08 * Math.sin(53 * time + 0.9 * φ);
+    const width = 1 + 0.07 * Math.sin(41 * time + 2.3 * φ);
+    this.group.scale.set(width, length, width);
+  }
+}
 
 /** Canvas with a transparent background; `destroy` should end with `releaseRenderer`. */
 export function createRenderer(canvas: HTMLCanvasElement) {
@@ -58,114 +189,6 @@ export function canvasTexture(size: number, draw: (ctx: CanvasRenderingContext2D
 /** RealityKit's `blendTowardWhite`. */
 function towardWhite(hex: string, amount: number) {
   return `#${new Color(hex).lerp(new Color("#ffffff"), amount).getHexString()}`;
-}
-
-const materials = new Map<string, MeshStandardMaterial>();
-function material(hex: string, kind: "paint" | "steel" | "glow" = "paint") {
-  const key = `${hex}-${kind}`;
-  let m = materials.get(key);
-  if (!m) {
-    m =
-      kind === "steel"
-        ? new MeshStandardMaterial({ color: hex, metalness: 0.65, roughness: 0.35, emissive: hex, emissiveIntensity: 0.04 })
-        : kind === "glow"
-          ? new MeshStandardMaterial({ color: hex, roughness: 0.6, emissive: hex, emissiveIntensity: 0.45 })
-          : new MeshStandardMaterial({ color: hex, metalness: 0.25, roughness: 0.45, emissive: hex, emissiveIntensity: 0.28 });
-    materials.set(key, m);
-  }
-  return m;
-}
-
-function part(geometry: BufferGeometry, mat: MeshStandardMaterial, [x, y, z]: [number, number, number], rotate?: (o: Object3D) => void) {
-  const mesh = new Mesh(geometry, mat);
-  mesh.position.set(x, y, z);
-  rotate?.(mesh);
-  return mesh;
-}
-
-const cylinder = (height: number, radius: number) => new CylinderGeometry(radius, radius, height, SEGMENTS);
-const cone = (height: number, radius: number) => new ConeGeometry(radius, height, SEGMENTS);
-const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
-
-/** Unit model in the player's color on the ground plane (y = 0); `dish` is the radar plate the game spins. */
-export function buildUnit(kind: UnitKind): { root: Group; dish?: Object3D } {
-  const root = new Group();
-  const body = material(OWN);
-  const accent = material(towardWhite(OWN, 0.35));
-  const steel = material(STEEL, "steel");
-
-  switch (kind) {
-    case "silo": {
-      // Concrete ring, dome and the tip of the ICBM out of the hatch.
-      root.add(part(cylinder(0.15, 0.5), steel, [0, 0.075, 0]));
-      root.add(part(new SphereGeometry(0.32, SEGMENTS, SEGMENTS / 2), body, [0, 0.16, 0]));
-      root.add(part(cylinder(0.5, 0.11), accent, [0, 0.55, 0]));
-      root.add(part(cone(0.2, 0.11), accent, [0, 0.9, 0]));
-      return { root };
-    }
-    case "radar": {
-      // Base, pylon and a tilted dish — a flattened cone, apex down toward the pylon.
-      root.add(part(box(0.6, 0.2, 0.6), steel, [0, 0.1, 0]));
-      root.add(part(cylinder(0.5, 0.09), steel, [0, 0.45, 0]));
-      const dish = new Group();
-      dish.position.set(0, 0.75, 0);
-      dish.add(part(cone(0.16, 0.45), body, [0, 0, 0], (o) => o.rotateX(Math.PI * 0.72)));
-      root.add(dish);
-      return { root, dish };
-    }
-    case "abm": {
-      // Base and a launch rack at 45° with three tubes.
-      root.add(part(box(0.7, 0.2, 0.7), steel, [0, 0.1, 0]));
-      const rack = new Group();
-      rack.position.set(0, 0.32, 0);
-      rack.rotateX(Math.PI * 0.25);
-      rack.add(part(box(0.5, 0.06, 0.24), accent, [0, -0.06, 0]));
-      for (const i of [-1, 0, 1]) rack.add(part(cylinder(0.65, 0.08), body, [i * 0.16, 0.05, 0]));
-      root.add(rack);
-      return { root };
-    }
-    case "submarine": {
-      // Hull lying along X, nose and stern cones, sail, rudder.
-      const y = 0.3;
-      const lay = (o: Object3D) => o.rotateZ(Math.PI / 2);
-      root.add(part(cylinder(1.3, 0.28), body, [0, y, 0], lay));
-      root.add(part(cone(0.35, 0.28), body, [-0.82, y, 0], lay));
-      root.add(part(cone(0.35, 0.28), body, [0.82, y, 0], (o) => o.rotateZ(-Math.PI / 2)));
-      root.add(part(box(0.3, 0.26, 0.14), accent, [-0.15, y + 0.32, 0]));
-      root.add(part(box(0.1, 0.3, 0.04), accent, [0.7, y + 0.2, 0]));
-      return { root };
-    }
-    case "airbase": {
-      // Runway with a center line, control tower, a parked plane.
-      const white = material("#f2f2f2");
-      root.add(part(box(2.8, 0.05, 1.0), steel, [0, 0.025, 0]));
-      root.add(part(box(2.6, 0.02, 0.1), white, [0, 0.06, 0]));
-      root.add(part(cylinder(0.45, 0.07), steel, [-0.5, 0.27, -0.32]));
-      root.add(part(box(0.2, 0.12, 0.2), body, [-0.5, 0.55, -0.32]));
-      root.add(part(cylinder(0.4, 0.05), body, [0.25, 0.1, 0.1], (o) => o.rotateZ(Math.PI / 2)));
-      root.add(part(box(0.12, 0.02, 0.36), body, [0.25, 0.1, 0.1]));
-      return { root };
-    }
-  }
-}
-
-/** Game sizes (mm): hull 6, nose 2.5, flame 2.2, radius 1.1 — scaled to a total length of 1. */
-const MM = 1 / 10.1;
-let missileGeometry: { hull: CylinderGeometry; nose: ConeGeometry; flame: ConeGeometry } | null = null;
-
-/**
- * The game's ICBM "pencil" — hull, nose cone, flame — along +Y with its center at the origin, 1 long; scale it to
- * the wanted length. The geometry is shared by every missile, so a missile owns nothing to dispose.
- */
-export function buildMissile(color: string): Group {
-  missileGeometry ??= { hull: cylinder(6 * MM, 1.1 * MM), nose: cone(2.5 * MM, 1.1 * MM), flame: cone(2.2 * MM, 0.8 * MM) };
-  const { hull, nose, flame } = missileGeometry;
-  const body = material(color);
-  const root = new Group();
-  root.add(part(hull, body, [0, 0, 0]));
-  root.add(part(nose, body, [0, 4.25 * MM, 0]));
-  root.add(part(flame, material(FLAME, "glow"), [0, -4.1 * MM, 0], (o) => o.rotateX(Math.PI)));
-  return root;
 }
 
 let glow: CanvasTexture | null = null;

@@ -16,8 +16,11 @@ export type Media =
   | { type: "image"; src: string; alt: Localized; width: number; height: number }
   | { type: "video"; src: string; poster?: string; alt: Localized; width: number; height: number }
   | { type: "youtube"; id: string; alt: Localized; /** ISO date the video was published (VideoObject.uploadDate) */ uploadDate?: string; /** BCP-47 language of the video (VideoObject.inLanguage), defaults to "ru" */ language?: string }
-  /** Short silent looping clip that plays while on screen; `alt` doubles as its visible caption */
-  | { type: "clip"; src: string; poster: string; alt: Localized; width: number; height: number };
+  /**
+   * Short silent looping clip that plays while on screen; `alt` doubles as its visible caption. `seamFade` — seconds
+   * of a dip to black at each end, for a clip whose last frame doesn't match its first.
+   */
+  | { type: "clip"; src: string; poster: string; alt: Localized; width: number; height: number; seamFade?: number };
 
 export type ClipMedia = Extract<Media, { type: "clip" }>;
 

@@ -1,9 +1,7 @@
 import {
-  AmbientLight,
   BufferAttribute,
   BufferGeometry,
   Color,
-  DirectionalLight,
   Group,
   MathUtils,
   PerspectiveCamera,
@@ -20,10 +18,11 @@ import {
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { ADDITIVE, ENEMY, OWN, buildMissile, canvasTexture, createRenderer, glowTexture, releaseRenderer } from "./models";
+import { ADDITIVE, ENEMY, Flame, OWN, canvasTexture, createRenderer, glowTexture, releaseRenderer, type Models } from "./models";
 
 /**
- * WebGL sky behind the Nuclear Wars landing: the game's ICBMs fly ballistic arcs through depth, each with its
+ * WebGL sky behind the Nuclear Wars landing: the game's 1.9 ICBMs (the silo's missile, side-colored, with its
+ * pulsing teardrop flame) fly ballistic arcs through depth, each with its
  * whole trajectory dashed ahead of it (as on the globe), an exhaust trail behind and a reticle on the target.
  * About a third get intercepted by an ABM round; the rest land as a flash and a mushroom cloud.
  *
@@ -73,7 +72,7 @@ type Flight = {
   interceptAt: number | null;
   hunter?: Flight;
   head: Group | Sprite;
-  flame?: Sprite;
+  flame?: Flame;
   arc?: Line2;
   reticle?: Sprite;
   /** Seconds since the arc started drawing; after the end — since it started fading. */
@@ -217,24 +216,18 @@ export class Sky {
   private scroll = 0;
   private time = 0;
   private reticleMap = reticleTexture();
-  /** A faint ember behind the hull — barely there, as in the game. */
-  private flameMaterial = new SpriteMaterial({ map: glowTexture(), color: "#ffb35c", opacity: 0.35, ...ADDITIVE });
   private tmp = new Vector3();
   private tmp2 = new Vector3();
   private quat = new Quaternion();
   private spinQuat = new Quaternion();
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private models: Models,
+  ) {
     this.renderer = createRenderer(canvas);
     this.scene.add(this.root);
     this.root.add(this.puffs.points);
-    this.scene.add(new AmbientLight("#9fb89a", 1.4));
-    const key = new DirectionalLight("#ffffff", 2.6);
-    key.position.set(-0.4, 1, 0.9);
-    this.scene.add(key);
-    const rim = new DirectionalLight("#7dff6a", 1.4);
-    rim.position.set(0.8, -0.3, -1);
-    this.scene.add(rim);
   }
 
   resize(w: number, h: number) {
@@ -288,12 +281,12 @@ export class Sky {
     const interceptAt = mayIntercept && Math.random() < 0.3 ? rand(0.62, 0.85) : null;
     const color = SIDE_COLOR[side];
     const length = MathUtils.clamp(w / 30, 34, 50);
-    const head = buildMissile(`#${color.getHexString()}`);
+    const head = this.models.missile(`#${color.getHexString()}`);
     head.scale.setScalar(length);
-    // In the head's units (length 1): just behind the tail.
-    const flame = new Sprite(this.flameMaterial);
-    flame.position.set(0, -0.55, 0);
-    head.add(flame);
+    // In the head's units (length 1): at the nozzle.
+    const flame = new Flame();
+    flame.group.position.y = -0.5;
+    head.add(flame.group);
     const flight: Flight = { side, path, delay: 0, duration, t: 0, interceptAt, head, flame, age: 0, fading: 0, emit: 0, spin: rand(0, 6), length, done: false };
     flight.arc = this.arc(path, color);
     flight.reticle = new Sprite(new SpriteMaterial({ map: this.reticleMap, color, ...ADDITIVE }));
@@ -410,7 +403,7 @@ export class Sky {
       this.quat.setFromUnitVectors(UP, dir);
       this.spinQuat.setFromAxisAngle(UP, f.spin);
       f.head.quaternion.copy(this.quat).multiply(this.spinQuat);
-      f.flame!.scale.setScalar(0.32 * (0.85 + 0.15 * Math.sin(this.time * 23 + f.spin * 7)));
+      f.flame!.update(this.time);
       const tail = this.tmp2.copy(dir).multiplyScalar(-f.length * 0.55).add(pos);
       this.emit(f, dt, tail, 0.03, 4.5, 2.4);
     }

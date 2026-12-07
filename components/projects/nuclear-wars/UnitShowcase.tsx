@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { prefersReducedMotion } from "@/lib/motion";
+import type { UnitKind } from "@/content/landings/nuclear-wars";
 import { lazyThree, rafLoop } from "./lifecycle";
 
 /**
- * Wraps the unit cards and draws the game's 3D models, turning slowly, into their `[data-unit-slot="<kind>"]`
+ * Wraps the unit cards and draws the game's 3D models (GLB, loaded with three.js), turning slowly, into their `[data-unit-slot="<kind>"]`
  * boxes (three/units.ts). Renders only while on screen; with reduced motion — one still frame. Until WebGL is up
  * (or without it) the slots keep their line icons; `data-active` on the canvas hides them.
  */
@@ -19,8 +20,10 @@ export function UnitShowcase({ children }: { children: ReactNode }) {
     if (!root || !canvas) return;
     const reduced = prefersReducedMotion();
 
-    return lazyThree(() => import("./three/units"), ({ UnitTurntable }) => {
-      const turntable = new UnitTurntable(canvas, [...root.querySelectorAll<HTMLElement>("[data-unit-slot]")], !reduced);
+    const slots = [...root.querySelectorAll<HTMLElement>("[data-unit-slot]")];
+    const kinds = slots.map((el) => el.dataset.unitSlot as UnitKind);
+    return lazyThree(() => Promise.all([import("./three/units"), import("./three/models").then((m) => m.loadModels(kinds))]), ([{ UnitTurntable }, models]) => {
+      const turntable = new UnitTurntable(canvas, slots, !reduced, models);
       const loop = rafLoop((dt) => turntable.render(dt));
       let visible = false;
       const resize = () => {

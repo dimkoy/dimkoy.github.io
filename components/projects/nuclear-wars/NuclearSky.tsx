@@ -16,8 +16,8 @@ export function NuclearSky() {
     const canvas = ref.current;
     if (!canvas || prefersReducedMotion()) return;
 
-    return lazyThree(() => import("./three/sky"), ({ Sky }) => {
-      const sky = new Sky(canvas);
+    return lazyThree(() => Promise.all([import("./three/sky"), import("./three/models").then((m) => m.loadModels(["missile"]))]), ([{ Sky }, models]) => {
+      const sky = new Sky(canvas, models);
       const loop = rafLoop((dt) => sky.step(dt, window.scrollY));
       const resize = () => sky.resize(window.innerWidth, window.innerHeight);
       const onVisibility = () => (document.hidden ? loop.stop() : loop.start());
