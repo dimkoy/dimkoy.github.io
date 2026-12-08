@@ -139,6 +139,14 @@ test("project pages: typed entity with breadcrumb; talk has location and video",
       assert.match(html(file), /<article lang="en"/, `${l}: ${doc} text is marked as English`);
     }
   }
+  // Luvo AI's paywall and App Store Connect link to these exact URLs, before the app has a page here.
+  for (const l of LOCALES) {
+    for (const doc of ["privacy", "terms"]) {
+      const page = html(path.join(OUT, l, "projects", "luvo-ai", doc, "index.html"));
+      assert.match(page, /<article lang="en"/, `${l}: luvo-ai ${doc} page, in English`);
+      assert.doesNotMatch(page, new RegExp(`href="/${l}/projects/luvo-ai/"`), `${l}: luvo-ai ${doc} links to no project page yet`);
+    }
+  }
 });
 
 test("robots.txt, sitemap.xml, llms.txt, feeds, manifest, favicon", () => {
@@ -150,6 +158,7 @@ test("robots.txt, sitemap.xml, llms.txt, feeds, manifest, favicon", () => {
   assert.equal(urls.length, (sitemap.match(/<lastmod>/g) ?? []).length, "lastmod on every url");
   assert.equal(urls.length, (sitemap.match(/hreflang="x-default"/g) ?? []).length, "x-default on every url");
   assert.match(sitemap, /<loc>https:\/\/dmitriicherviakov\.com\/en\/projects\/nuclear-wars\/privacy\/<\/loc>/, "privacy policy in sitemap");
+  assert.match(sitemap, /<loc>https:\/\/dmitriicherviakov\.com\/en\/projects\/luvo-ai\/terms\/<\/loc>/, "luvo-ai terms in sitemap");
   const llms = fs.readFileSync(path.join(OUT, "llms.txt"), "utf8");
   assert.ok(llms.startsWith("# Dmitrii Cherviakov\n"), "llms.txt heading");
   assert.match(llms, /llms-full\.txt/);

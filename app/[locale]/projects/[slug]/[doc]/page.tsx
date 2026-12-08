@@ -27,15 +27,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return buildMetadata({ locale, path: legal.path, title: legal.title, description: legal.description });
 }
 
-/** A project's legal document (privacy policy, terms) — the same English text under every locale. */
+/**
+ * A project's legal document (privacy policy, terms) — the same English text under every locale. It is served even
+ * before the project has a page of its own here (the app links to it): then it leads back to the projects list.
+ */
 export default async function LegalPage({ params }: Props) {
   const { locale, slug, doc } = await params;
   const project = getProject(slug);
   const docs = getLegalDocs(slug);
   const legal = docs.find((d) => d.doc === doc);
-  if (!isLocale(locale) || !project || !legal) notFound();
+  if (!isLocale(locale) || !legal) notFound();
   const dict = getDictionary(locale);
-  const projectTitle = project.i18n[locale].title;
+  const back = project
+    ? { name: project.i18n[locale].title, path: `/projects/${slug}` }
+    : { name: dict.actions.backToProjects, path: "/projects" };
   const html = await markdownToHtml(legal.body);
   const siblings = docs.filter((d) => d !== legal);
 
@@ -44,10 +49,10 @@ export default async function LegalPage({ params }: Props) {
       <JsonLd data={graph(breadcrumbJsonLd(locale, [
         { name: dict.nav.resume, path: "/" },
         { name: dict.projects.title, path: "/projects" },
-        { name: projectTitle, path: `/projects/${slug}` },
+        ...(project ? [back] : []),
         { name: legal.title, path: legal.path },
       ]))} />
-      <p className="text-sm"><Link href={localePath(locale, `/projects/${slug}`)} className="text-muted hover:text-ink">← {projectTitle}</Link></p>
+      <p className="text-sm"><Link href={localePath(locale, back.path)} className="text-muted hover:text-ink">← {back.name}</Link></p>
       <article lang="en" className="mx-auto mt-6 max-w-2xl">
         <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{legal.title}</h1>
         <p className="mt-3 text-sm text-muted"><strong className="font-medium text-ink2">{legal.dateLabel}:</strong> <time dateTime={legal.updated}>{formatDate(legal.updated, "en")}</time></p>
