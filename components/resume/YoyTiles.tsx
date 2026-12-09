@@ -1,3 +1,4 @@
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 import { yoy } from "@/lib/stats/compute";
 import { formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
@@ -14,13 +15,13 @@ export function YoyTiles({ locale, dict }: { locale: Locale; dict: Dictionary })
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       {tiles.map((t) => (
-        <div key={t.lbl} className="rounded-xl border border-line bg-surface px-4 pb-3 pt-3.5">
+        <GlassCard key={t.lbl} tint={0.55} className="rounded-2xl px-4 pb-3 pt-3.5">
           <div className="text-xs uppercase tracking-wider text-muted">{t.lbl}</div>
           <div className="mt-1 text-2xl font-semibold tracking-tight tnum">
             {t.v} <span className="ml-1 text-sm font-semibold text-good">{t.d}</span>
           </div>
           <div className="mt-0.5 text-xs text-ink2">{t.sub}</div>
-        </div>
+        </GlassCard>
       ))}
     </div>
   );

@@ -2,7 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-const script = `(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}})();`;
+// Always sets data-theme, resolving "system" from the OS and following it when it changes: Tailwind's
+// `dark:` variant (and the glass components built on it) keys on data-theme alone.
+const script = `(function(){var d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)");function s(){var t=null;try{t=localStorage.getItem("theme")}catch(e){}d.dataset.theme=t==="light"||t==="dark"?t:m.matches?"dark":"light"}s();m.addEventListener("change",s)})();`;
 
 const subscribe = () => () => {};
 

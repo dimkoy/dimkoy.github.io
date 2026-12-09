@@ -21,6 +21,7 @@ import { graph, profilePageJsonLd, websiteJsonLd } from "@/lib/jsonld";
 import { buildMetadata, homeTitle } from "@/lib/seo";
 import { site } from "@/lib/site";
 import { YOY_WINDOWS } from "@/content/stats/growdiaries";
+import "@/components/glass/home-glass.css";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -43,7 +44,8 @@ export default async function HomePage({ params }: Props) {
   const win = (w: { from: string; to: string }) => `${formatMonth(w.from, locale)} — ${formatMonth(w.to, locale)}`;
 
   return (
-    <main>
+    <main className="relative">
+      <div aria-hidden="true" className="home-aurora" />
       <JsonLd data={graph(profilePageJsonLd(locale), websiteJsonLd(locale))} />
       <Hero resume={resume} dict={dict} />
 

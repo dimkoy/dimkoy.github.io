@@ -1,0 +1,29 @@
+/* Liquid Glass trial: a soft colour field behind the home page, so the glass has something to bend.
+   Radial gradients only: the glass paints its backdrop from the DOM and sees no filters or ::before. */
+.home-aurora {
+  position: absolute;
+  /* Full bleed from under the header to the footer: the page column is narrower than the window. */
+  top: -5rem;
+  bottom: 0;
+  left: calc(50% - 50vw);
+  right: calc(50% - 50vw);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(36rem 28rem at 72% 6%, rgb(56 135 229 / 0.48), transparent 70%),
+    radial-gradient(30rem 26rem at 18% 20%, rgb(255 168 112 / 0.48), transparent 70%),
+    radial-gradient(34rem 30rem at 80% 40%, rgb(170 120 255 / 0.35), transparent 70%),
+    radial-gradient(32rem 30rem at 22% 60%, rgb(40 190 170 / 0.32), transparent 70%),
+    radial-gradient(36rem 30rem at 78% 80%, rgb(255 120 150 / 0.32), transparent 70%),
+    radial-gradient(30rem 26rem at 25% 96%, rgb(56 135 229 / 0.35), transparent 70%);
+}
+[data-theme="dark"] .home-aurora {
+  background:
+    radial-gradient(36rem 28rem at 72% 6%, rgb(57 135 229 / 0.34), transparent 70%),
+    radial-gradient(30rem 26rem at 18% 20%, rgb(230 110 60 / 0.22), transparent 70%),
+    radial-gradient(34rem 30rem at 80% 40%, rgb(140 90 240 / 0.26), transparent 70%),
+    radial-gradient(32rem 30rem at 22% 60%, rgb(20 160 140 / 0.22), transparent 70%),
+    radial-gradient(36rem 30rem at 78% 80%, rgb(220 70 110 / 0.22), transparent 70%),
+    radial-gradient(30rem 26rem at 25% 96%, rgb(57 135 229 / 0.26), transparent 70%);
+}
+html:has(.home-aurora) body { overflow-x: clip; }

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Liquid Glass UI, copied verbatim from github.com/bilalgursen/liquid-glass (MIT): not ours to restyle.
+    "components/liquid-glass/**",
   ]),
 ]);
 

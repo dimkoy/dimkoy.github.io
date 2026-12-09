@@ -2,6 +2,7 @@ import Link from "next/link";
 import { localePath, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { site } from "@/lib/site";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -13,8 +14,8 @@ export function Header({ locale, dict }: { locale: Locale; dict: Dictionary }) {
     { href: localePath(locale, "/stats"), label: dict.nav.stats },
   ];
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-plane/85 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+    <header className="sticky top-0 z-20 px-3 pt-3 sm:px-4">
+      <GlassCard tint={0.7} blur={8} className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 rounded-3xl px-5 py-2.5 sm:rounded-full sm:pl-6 sm:pr-3">
         <Link href={localePath(locale, "/")} className="font-semibold tracking-tight text-ink">
           {site.name}
         </Link>
@@ -29,7 +30,7 @@ export function Header({ locale, dict }: { locale: Locale; dict: Dictionary }) {
           <LocaleSwitcher current={locale} />
           <ThemeToggle labels={{ ...dict.theme }} />
         </div>
-      </div>
+      </GlassCard>
     </header>
   );
 }

@@ -2,6 +2,8 @@ import Image from "next/image";
 import type { Resume } from "@/content/types";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { site } from "@/lib/site";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 
 export function Hero({ resume, dict }: { resume: Resume; dict: Dictionary }) {
   return (
@@ -28,24 +30,23 @@ export function Hero({ resume, dict }: { resume: Resume; dict: Dictionary }) {
           className="h-28 w-28 flex-none rounded-2xl border border-line object-cover sm:h-40 sm:w-40"
         />
       </div>
-      <div className="mt-7 flex flex-wrap gap-3">
-        <a href={site.cvPath} download className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep">
-          {dict.actions.downloadCv}
-          <span aria-hidden="true">↓</span>
-        </a>
-        <a href={`mailto:${site.email}`} className="inline-flex items-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:border-axis">
-          {dict.actions.email}
-        </a>
-        <a href={site.linkedin} target="_blank" rel="me noopener" className="inline-flex items-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:border-axis">LinkedIn</a>
-        <a href={site.github} target="_blank" rel="me noopener" className="inline-flex items-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:border-axis">GitHub</a>
+      <div className="mt-7 flex flex-wrap gap-2">
+        <GlassButton asChild material="tinted" className="bg-accent text-white">
+          <a href={site.cvPath} download>{dict.actions.downloadCv} <span aria-hidden="true">↓</span></a>
+        </GlassButton>
+        <GlassButton asChild><a href={`mailto:${site.email}`}>{dict.actions.email}</a></GlassButton>
+        <GlassButton asChild><a href={site.linkedin} target="_blank" rel="me noopener">LinkedIn</a></GlassButton>
+        <GlassButton asChild><a href={site.github} target="_blank" rel="me noopener">GitHub</a></GlassButton>
       </div>
       <div className="mt-10">
         <h2 id="facts-heading" className="text-xs font-semibold uppercase tracking-wider text-muted">{dict.home.facts}</h2>
         <ul aria-labelledby="facts-heading" className="mt-3 grid gap-3 sm:grid-cols-3">
           {resume.facts.map((f) => (
-            <li key={f.value} className="rounded-xl border border-line bg-surface px-4 py-3">
-              <strong className="block text-xl font-semibold tracking-tight tnum">{f.value}</strong>
-              <span className="mt-0.5 block text-sm text-ink2">{f.label}</span>
+            <li key={f.value}>
+              <GlassCard tint={0.55} className="h-full rounded-2xl px-4 py-3">
+                <strong className="block text-xl font-semibold tracking-tight tnum">{f.value}</strong>
+                <span className="mt-0.5 block text-sm text-ink2">{f.label}</span>
+              </GlassCard>
             </li>
           ))}
         </ul>
