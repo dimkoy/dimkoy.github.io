@@ -15,7 +15,7 @@ export function Header({ locale, dict }: { locale: Locale; dict: Dictionary }) {
   ];
   return (
     <header className="sticky top-0 z-20 px-3 pt-3 sm:px-4">
-      <GlassCard tint={0.7} blur={8} className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 rounded-3xl px-5 py-2.5 sm:rounded-full sm:pl-6 sm:pr-3">
+      <GlassCard tint={0.7} blur={8} className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-6 rounded-3xl px-5 py-2.5 sm:rounded-full sm:pl-6 sm:pr-3">
         <Link href={localePath(locale, "/")} className="font-semibold tracking-tight text-ink">
           {site.name}
         </Link>
@@ -26,7 +26,7 @@ export function Header({ locale, dict }: { locale: Locale; dict: Dictionary }) {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <LocaleSwitcher current={locale} />
           <ThemeToggle labels={{ ...dict.theme }} />
         </div>

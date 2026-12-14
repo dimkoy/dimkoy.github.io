@@ -39,11 +39,12 @@ export function ThemeToggle({ labels }: { labels: Record<Theme, string> & { labe
   const next = order[(order.indexOf(theme) + 1) % order.length];
   const icon = theme === "light" ? "☀︎" : theme === "dark" ? "☾" : "◐";
 
+  // Matches the GlassTabs size="sm" pill beside it in the header: 36 px tall (h-7 + p-1), same track and focus colours.
   return (
     <button
       type="button"
       onClick={() => apply(next)}
-      className="inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-line px-2 text-sm text-ink2 hover:bg-surface hover:text-ink"
+      className="inline-flex size-9 items-center justify-center rounded-full bg-black/[0.05] text-sm text-ink2 outline-none transition-colors hover:bg-black/[0.09] hover:text-ink focus-visible:ring-2 focus-visible:ring-[#3291FF] dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
       aria-label={`${labels.label}: ${labels[theme]}`}
       title={`${labels.label}: ${labels[theme]}`}
     >
