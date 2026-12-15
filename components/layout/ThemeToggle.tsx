@@ -1,19 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { saveTheme, showTheme, storedTheme, type Theme } from "./theme";
 
-type Theme = "system" | "light" | "dark";
 const order: Theme[] = ["system", "light", "dark"];
 const EVENT = "themechange";
-
-function read(): Theme {
-  try {
-    const t = localStorage.getItem("theme");
-    return t === "light" || t === "dark" ? t : "system";
-  } catch {
-    return "system";
-  }
-}
 
 function subscribe(cb: () => void) {
   window.addEventListener("storage", cb);
@@ -25,17 +16,13 @@ function subscribe(cb: () => void) {
 }
 
 function apply(theme: Theme) {
-  const root = document.documentElement;
-  root.dataset.theme = theme === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : theme;
-  try {
-    if (theme === "system") localStorage.removeItem("theme");
-    else localStorage.setItem("theme", theme);
-  } catch {}
+  showTheme(theme);
+  saveTheme(theme);
   window.dispatchEvent(new Event(EVENT));
 }
 
 export function ThemeToggle({ labels }: { labels: Record<Theme, string> & { label: string } }) {
-  const theme = useSyncExternalStore(subscribe, read, () => "system" as Theme);
+  const theme = useSyncExternalStore(subscribe, storedTheme, () => "system" as Theme);
   const next = order[(order.indexOf(theme) + 1) % order.length];
   const icon = theme === "light" ? "☀︎" : theme === "dark" ? "☾" : "◐";
 
